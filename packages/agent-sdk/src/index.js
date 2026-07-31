@@ -131,13 +131,19 @@ async function buildPaymentRequiredFromSellerChallenge(challenge = {}) {
   });
 }
 
-function buildRetryHeaders(paymentPayload, settlementTx) {
+function buildRetryHeaders({ paymentPayload, settlementTx = null, mode = 'facilitator-settlement' }) {
   const encodedHeaders = encodePaymentHeaders(paymentPayload);
-  const paymentProof = encodedHeaders['PAYMENT-SIGNATURE'];
+
+  if (mode === 'seller-verification') {
+    const paymentProof = encodedHeaders['PAYMENT-SIGNATURE'];
+    return {
+      'x-payment': paymentProof,
+      authorization: 'X402 ' + paymentProof,
+    };
+  }
+
   const headers = {
     ...encodedHeaders,
-    'x-payment': paymentProof,
-    authorization: 'X402 ' + paymentProof,
   };
 
   if (settlementTx) {
@@ -259,10 +265,10 @@ export async function settleWithFacilitator(paymentPayload, paymentRequirements,
   return facilitator.settle(paymentPayload, paymentRequirements);
 }
 
-export async function retryPaidResource({ url, paymentPayload, settlementTx = null }) {
+export async function retryPaidResource({ url, paymentPayload, settlementTx = null, mode = 'facilitator-settlement' }) {
   const response = await fetch(url, {
     method: 'GET',
-    headers: buildRetryHeaders(paymentPayload, settlementTx),
+    headers: buildRetryHeaders({ paymentPayload, settlementTx, mode }),
   });
 
   const body = await response.json().catch(() => ({}));
@@ -299,6 +305,7 @@ export async function payAndCall({
     const retried = await retryPaidResource({
       url: initial.url,
       paymentPayload,
+      mode: 'seller-verification',
     });
 
     if (!retried.response.ok) {
@@ -382,6 +389,7 @@ export async function payAndCall({
     url: initial.url,
     paymentPayload,
     settlementTx: settlement.transaction,
+    mode: 'facilitator-settlement',
   });
   if (!retried.response.ok) {
     throw new Error('Paid API retry failed with status ' + retried.response.status);
