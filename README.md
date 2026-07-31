@@ -81,6 +81,8 @@ npm run dev:all
 
 ## Real testnet E2E acceptance run
 
+For the exact live-wallet, trustline, funding, and manual verification steps, see `docs/live-testnet.md`.
+
 Run the real-network test:
 
 ```sh

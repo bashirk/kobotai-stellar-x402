@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 import {
+  Address,
   Asset,
   BASE_FEE,
   Horizon,
@@ -11,6 +12,8 @@ import {
   Operation,
   Transaction,
   TransactionBuilder,
+  rpc,
+  scValToNative,
 } from '@stellar/stellar-sdk';
 import { x402Client } from '@x402/core/client';
 import { x402Facilitator } from '@x402/core/facilitator';
@@ -68,9 +71,134 @@ function normalizeBoolean(value, fallback = false) {
   return ['1', 'true', 'yes', 'on'].includes(String(value).toLowerCase());
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseBalance(balance) {
+  return Number.parseFloat(String(balance || 0));
+}
+
+function amountAtomicToBigInt(amountAtomic) {
+  if (typeof amountAtomic === 'bigint') {
+    return amountAtomic;
+  }
+
+  if (typeof amountAtomic === 'number' && Number.isFinite(amountAtomic)) {
+    return BigInt(Math.trunc(amountAtomic));
+  }
+
+  if (typeof amountAtomic === 'string' && amountAtomic.trim()) {
+    return BigInt(amountAtomic.trim());
+  }
+
+  throw new Error(`Invalid atomic amount: ${amountAtomic}`);
+}
+
+function expectedClassicUsdcAsset(env) {
+  return `USDC:${env.stellarUsdcIssuer}`;
+}
+
+function extractUsdcTrustline(account, env) {
+  return account.balances.find(
+    (balance) => balance.asset_code === 'USDC' && balance.asset_issuer === env.stellarUsdcIssuer,
+  ) || null;
+}
+
+function scValToAddressString(value) {
+  try {
+    return Address.fromScVal(value).toString();
+  } catch {
+    return null;
+  }
+}
+
+function scValToReadableValue(value) {
+  const address = scValToAddressString(value);
+  if (address) {
+    return address;
+  }
+
+  try {
+    const native = scValToNative(value);
+    if (typeof native === 'bigint') {
+      return native.toString();
+    }
+    if (Array.isArray(native)) {
+      return native.map((item) => (typeof item === 'bigint' ? item.toString() : item));
+    }
+    return native;
+  } catch {
+    return null;
+  }
+}
+
+function extractEventAmountAtomic(value) {
+  const native = scValToReadableValue(value);
+  return amountAtomicFromNative(native);
+}
+
+function amountAtomicFromNative(value) {
+  if (typeof value === 'bigint') {
+    return value.toString();
+  }
+
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return BigInt(Math.trunc(value)).toString();
+  }
+
+  if (typeof value === 'string' && /^-?\d+$/.test(value)) {
+    return BigInt(value).toString();
+  }
+
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+
+  for (const key of ['amount', 'value', 'i128', 'u128']) {
+    if (key in value) {
+      const extracted = amountAtomicFromNative(value[key]);
+      if (extracted !== null) {
+        return extracted;
+      }
+    }
+  }
+
+  return null;
+}
+
+function flattenContractEvents(contractEventsXdr = []) {
+  return contractEventsXdr.flatMap((entry) => (Array.isArray(entry) ? entry : [entry]));
+}
+
+function normalizeTransferEvent(contractEvent) {
+  const body = contractEvent.body().v0();
+  const topics = body.topics().map((topic) => scValToReadableValue(topic));
+  const [eventType, from, to, asset] = topics;
+
+  return {
+    eventType,
+    from,
+    to,
+    asset,
+    amountAtomic: extractEventAmountAtomic(body.data()),
+  };
+}
+
+function transactionHashLooksValid(transaction) {
+  return /^[A-Fa-f0-9]{64}$/.test(String(transaction || ''));
+}
+
 export function resolveEnv(overrides = {}) {
   const env = { ...process.env, ...overrides };
   const pick = (...keys) => {
+    const overrideKey = keys.find(
+      (candidate) => overrides[candidate] !== undefined && overrides[candidate] !== null && overrides[candidate] !== '',
+    );
+    if (overrideKey) {
+      return overrides[overrideKey];
+    }
+
     const key = keys.find((candidate) => env[candidate] !== undefined && env[candidate] !== null && env[candidate] !== '');
     return key ? env[key] : undefined;
   };
@@ -190,6 +318,10 @@ export function assertRealStellarConfig(envOverrides = {}) {
 
   if (missing.length) {
     throw new Error(`Missing real Stellar configuration: ${missing.join(', ')}`);
+  }
+
+  if (env.useMockStellar) {
+    throw new Error('USE_MOCK_STELLAR must be disabled for live Stellar testnet flows');
   }
 
   return env;
@@ -539,21 +671,135 @@ export async function getSettlementByPaymentDigest(paymentDigest, envOverrides =
   return settlements.find((entry) => entry.paymentDigest === paymentDigest) || null;
 }
 
-export async function verifyTransactionOnTestnet(transaction, envOverrides = {}) {
+export async function inspectTransactionOnTestnet(
+  transaction,
+  {
+    expectedNetwork = X402_CONFIG.network,
+    expectedAsset = null,
+    expectedAmountAtomic = null,
+    expectedRecipient = null,
+    expectedPayer = null,
+    expectedSourceAccount = null,
+    envOverrides = {},
+  } = {},
+) {
   const env = resolveEnv(envOverrides);
-  const server = new Horizon.Server(env.stellarHorizonUrl);
+  const horizon = new Horizon.Server(env.stellarHorizonUrl);
+  const rpcServer = new rpc.Server(env.stellarRpcUrl);
+  const network = await rpcServer.getNetwork();
 
+  let horizonRecord;
   try {
-    const record = await server.transactions().transaction(transaction).call();
-    return { exists: true, record };
+    horizonRecord = await horizon.transactions().transaction(transaction).call();
   } catch (error) {
     const status = Number(error?.response?.status || error?.status || 0);
     if (status === 404) {
-      return { exists: false, record: null };
+      return {
+        exists: false,
+        successful: false,
+        networkPassphrase: network.passphrase,
+        network: env.stellarNetwork,
+        record: null,
+        rpcRecord: null,
+        transferEvent: null,
+        validations: {
+          hash: transactionHashLooksValid(transaction),
+          network: false,
+          success: false,
+          asset: false,
+          amount: false,
+          recipient: false,
+          payer: false,
+          sourceAccount: false,
+          linkedToSettlement: false,
+        },
+      };
     }
 
     throw error;
   }
+
+  const rpcRecord = await rpcServer.getTransaction(transaction);
+  const contractEvents = flattenContractEvents(rpcRecord?.events?.contractEventsXdr || []);
+  const transferEvents = contractEvents
+    .map((event) => normalizeTransferEvent(event))
+    .filter((event) => event.eventType === 'transfer');
+
+  const expectedAssetValue = expectedAsset || expectedClassicUsdcAsset(env);
+  const expectedAmountValue = expectedAmountAtomic === null ? null : amountAtomicToBigInt(expectedAmountAtomic).toString();
+  const matchingTransfer = transferEvents.find((event) => {
+    const assetMatches = !expectedAssetValue || event.asset === expectedAssetValue;
+    const amountMatches = expectedAmountValue === null || event.amountAtomic === expectedAmountValue;
+    const recipientMatches = !expectedRecipient || event.to === expectedRecipient;
+    const payerMatches = !expectedPayer || event.from === expectedPayer;
+    return assetMatches && amountMatches && recipientMatches && payerMatches;
+  }) || null;
+
+  const sourceAccount = horizonRecord.source_account || null;
+  const validations = {
+    hash: transactionHashLooksValid(transaction),
+    network: expectedNetwork ? network.passphrase === Networks.TESTNET : true,
+    success: horizonRecord.successful === true && rpcRecord.status === 'SUCCESS',
+    asset: expectedAssetValue ? matchingTransfer?.asset === expectedAssetValue : Boolean(matchingTransfer?.asset),
+    amount: expectedAmountValue !== null ? matchingTransfer?.amountAtomic === expectedAmountValue : Boolean(matchingTransfer?.amountAtomic),
+    recipient: expectedRecipient ? matchingTransfer?.to === expectedRecipient : Boolean(matchingTransfer?.to),
+    payer: expectedPayer ? matchingTransfer?.from === expectedPayer : Boolean(matchingTransfer?.from),
+    sourceAccount: expectedSourceAccount ? sourceAccount === expectedSourceAccount : Boolean(sourceAccount),
+    linkedToSettlement: Boolean(matchingTransfer),
+  };
+
+  return {
+    exists: true,
+    successful: validations.success,
+    network: env.stellarNetwork,
+    networkPassphrase: network.passphrase,
+    record: horizonRecord,
+    rpcRecord,
+    sourceAccount,
+    feeAccount: horizonRecord.fee_account || null,
+    transferEvent: matchingTransfer,
+    transferEvents,
+    validations,
+  };
+}
+
+export async function waitForTransactionOnTestnet(
+  transaction,
+  {
+    timeoutMs = 20000,
+    intervalMs = 1500,
+    ...options
+  } = {},
+) {
+  const startedAt = Date.now();
+  let latestResult = null;
+
+  while (Date.now() - startedAt <= timeoutMs) {
+    latestResult = await inspectTransactionOnTestnet(transaction, options);
+    if (
+      latestResult.exists
+      && latestResult.validations.hash
+      && latestResult.validations.network
+      && latestResult.validations.success
+      && latestResult.validations.asset
+      && latestResult.validations.amount
+      && latestResult.validations.recipient
+      && latestResult.validations.payer
+      && latestResult.validations.linkedToSettlement
+      && (!options.expectedSourceAccount || latestResult.validations.sourceAccount)
+    ) {
+      return latestResult;
+    }
+
+    await sleep(intervalMs);
+  }
+
+  return latestResult || inspectTransactionOnTestnet(transaction, options);
+}
+
+export async function verifyTransactionOnTestnet(transaction, envOverrides = {}) {
+  const inspection = await inspectTransactionOnTestnet(transaction, { envOverrides });
+  return { exists: inspection.exists, record: inspection.record, inspection };
 }
 
 export async function recordSettlement({ paymentPayload, paymentRequirements, settleResult }, envOverrides = {}) {
@@ -561,7 +807,14 @@ export async function recordSettlement({ paymentPayload, paymentRequirements, se
   const { settlementsPath } = await ensureDataFiles(env);
   const settlements = await readJsonFile(settlementsPath, []);
   const paymentDigest = hashPaymentPayload(paymentPayload);
-  const verification = await verifyTransactionOnTestnet(settleResult.transaction, env);
+  const verification = await inspectTransactionOnTestnet(settleResult.transaction, {
+    expectedNetwork: paymentRequirements.network,
+    expectedAsset: expectedClassicUsdcAsset(env),
+    expectedAmountAtomic: paymentRequirements.amount,
+    expectedRecipient: paymentRequirements.payTo,
+    expectedPayer: settleResult.payer || null,
+    envOverrides: env,
+  });
   const createdAt = new Date().toISOString();
 
   const record = {
@@ -579,6 +832,11 @@ export async function recordSettlement({ paymentPayload, paymentRequirements, se
     resourceUrl: paymentPayload?.resource?.url || paymentPayload?.resource?.resource || null,
     explorerUrl: explorerUrlForTransaction(settleResult.transaction),
     confirmedOnTestnet: verification.exists,
+    verifiedSuccessful: verification.validations?.success || false,
+    verifiedRecipient: verification.transferEvent?.to || null,
+    verifiedPayer: verification.transferEvent?.from || null,
+    verifiedAmountAtomic: verification.transferEvent?.amountAtomic || null,
+    verifiedAsset: verification.transferEvent?.asset || null,
   };
 
   const existingIndex = settlements.findIndex((entry) => entry.transaction === record.transaction || entry.paymentDigest === paymentDigest);
@@ -694,9 +952,40 @@ export async function verifyPaidRequest({
     return { valid: false, reason: 'PAYMENT_MISMATCH' };
   }
 
-  const verification = await verifyTransactionOnTestnet(settlement.transaction, envOverrides);
+  const verification = await inspectTransactionOnTestnet(settlement.transaction, {
+    expectedNetwork: settlement.network,
+    expectedAsset: expectedClassicUsdcAsset(resolveEnv(envOverrides)),
+    expectedAmountAtomic,
+    expectedRecipient,
+    expectedPayer: settlement.payer || null,
+    envOverrides,
+  });
   if (!verification.exists) {
     return { valid: false, reason: 'TRANSACTION_NOT_FOUND' };
+  }
+
+  if (!verification.validations.success) {
+    return { valid: false, reason: 'TRANSACTION_FAILED' };
+  }
+
+  if (!verification.validations.network) {
+    return { valid: false, reason: 'INVALID_NETWORK' };
+  }
+
+  if (!verification.validations.asset) {
+    return { valid: false, reason: 'INVALID_ASSET' };
+  }
+
+  if (!verification.validations.amount) {
+    return { valid: false, reason: 'INVALID_AMOUNT' };
+  }
+
+  if (!verification.validations.recipient) {
+    return { valid: false, reason: 'INVALID_RECIPIENT' };
+  }
+
+  if (settlement.payer && !verification.validations.payer) {
+    return { valid: false, reason: 'INVALID_PAYER' };
   }
 
   return {
@@ -704,6 +993,7 @@ export async function verifyPaidRequest({
     paymentPayload,
     settlement,
     transactionRecord: verification.record,
+    transactionVerification: verification,
   };
 }
 
@@ -751,6 +1041,104 @@ export async function loadAccount(publicKey, envOverrides = {}) {
   const env = resolveEnv(envOverrides);
   const server = new Horizon.Server(env.stellarHorizonUrl);
   return server.loadAccount(publicKey);
+}
+
+export async function inspectTestnetReadiness(envOverrides = {}) {
+  const env = assertRealStellarConfig(envOverrides);
+  const requiredAmountAtomic = amountAtomicToBigInt(X402_CONFIG.amountAtomic);
+
+  async function inspectAccount(label, publicKey) {
+    try {
+      const account = await loadAccount(publicKey, env);
+      const nativeBalance = parseBalance(account.balances.find((balance) => balance.asset_type === 'native')?.balance || '0');
+      const usdcTrustline = extractUsdcTrustline(account, env);
+
+      return {
+        label,
+        publicKey,
+        exists: true,
+        nativeBalance,
+        usdcTrustline: usdcTrustline ? {
+          balance: usdcTrustline.balance,
+          limit: usdcTrustline.limit,
+          assetCode: usdcTrustline.asset_code,
+          assetIssuer: usdcTrustline.asset_issuer,
+        } : null,
+      };
+    } catch (error) {
+      const status = Number(error?.response?.status || error?.status || 0);
+      if (status === 404) {
+        return {
+          label,
+          publicKey,
+          exists: false,
+          nativeBalance: 0,
+          usdcTrustline: null,
+        };
+      }
+
+      throw error;
+    }
+  }
+
+  const [buyer, seller, facilitatorSettlement, facilitatorFeeBump] = await Promise.all([
+    inspectAccount('buyer', env.buyerWalletId),
+    inspectAccount('seller', env.sellerWalletId),
+    inspectAccount('facilitator-settlement', env.facilitatorSettlementId),
+    inspectAccount('facilitator-fee-bump', env.facilitatorFeeBumpId),
+  ]);
+
+  const buyerUsdcBalanceAtomic = buyer.usdcTrustline
+    ? amountAtomicToBigInt(convertToTokenAmount(buyer.usdcTrustline.balance, 7))
+    : 0n;
+
+  return {
+    buyer,
+    seller,
+    facilitatorSettlement,
+    facilitatorFeeBump,
+    buyerPublicKey: env.buyerWalletId,
+    sellerPublicKey: env.sellerWalletId,
+    facilitatorFeeBumpPublicKey: env.facilitatorFeeBumpId,
+    expectedUsdcIssuer: env.stellarUsdcIssuer,
+    expectedUsdcAsset: expectedClassicUsdcAsset(env),
+    requiredAmountAtomic: requiredAmountAtomic.toString(),
+    requiredAmountDisplay: X402_CONFIG.amountDisplay,
+    checks: {
+      buyerExists: buyer.exists,
+      buyerHasSufficientXlm: buyer.nativeBalance > 0,
+      buyerHasUsdcTrustline: Boolean(buyer.usdcTrustline),
+      buyerUsdcIssuerMatches: buyer.usdcTrustline?.assetIssuer === env.stellarUsdcIssuer,
+      buyerHasRequiredUsdcBalance: buyerUsdcBalanceAtomic >= requiredAmountAtomic,
+      sellerExists: seller.exists,
+      sellerHasUsdcTrustline: Boolean(seller.usdcTrustline),
+      sellerUsdcIssuerMatches: seller.usdcTrustline?.assetIssuer === env.stellarUsdcIssuer,
+      facilitatorFeeBumpExists: facilitatorFeeBump.exists,
+      facilitatorFeeBumpHasSufficientXlm: facilitatorFeeBump.nativeBalance > 0,
+    },
+  };
+}
+
+export async function assertTestnetReadiness(envOverrides = {}) {
+  const readiness = await inspectTestnetReadiness(envOverrides);
+  const failures = [];
+
+  if (!readiness.checks.buyerExists) failures.push('Buyer account does not exist on Stellar testnet');
+  if (!readiness.checks.buyerHasSufficientXlm) failures.push('Buyer account does not have sufficient testnet XLM');
+  if (!readiness.checks.buyerHasUsdcTrustline) failures.push('Buyer account is missing the Stellar testnet USDC trustline');
+  if (!readiness.checks.buyerUsdcIssuerMatches) failures.push('Buyer USDC trustline issuer does not match the expected Stellar testnet USDC issuer');
+  if (!readiness.checks.buyerHasRequiredUsdcBalance) failures.push(`Buyer account does not have the required ${readiness.requiredAmountDisplay} testnet USDC balance`);
+  if (!readiness.checks.sellerExists) failures.push('Seller account does not exist on Stellar testnet');
+  if (!readiness.checks.sellerHasUsdcTrustline) failures.push('Seller account is missing the Stellar testnet USDC trustline');
+  if (!readiness.checks.sellerUsdcIssuerMatches) failures.push('Seller USDC trustline issuer does not match the expected Stellar testnet USDC issuer');
+  if (!readiness.checks.facilitatorFeeBumpExists) failures.push('Facilitator fee-bump account does not exist on Stellar testnet');
+  if (!readiness.checks.facilitatorFeeBumpHasSufficientXlm) failures.push('Facilitator fee-bump account does not have sufficient testnet XLM');
+
+  if (failures.length) {
+    throw new Error(`Live Stellar testnet readiness check failed: ${failures.join('; ')}`);
+  }
+
+  return readiness;
 }
 
 export async function ensureUsdcTrustline(secret, envOverrides = {}) {

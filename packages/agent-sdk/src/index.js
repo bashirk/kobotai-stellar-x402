@@ -5,7 +5,7 @@ import {
   encodePaymentHeaders,
   explorerUrlForTransaction,
   resolveEnv,
-  verifyTransactionOnTestnet,
+  waitForTransactionOnTestnet,
 } from '../../seller-sdk/src/index.js';
 
 export async function searchBazaar(query, { bazaarBaseUrl = resolveEnv().bazaarBaseUrl, limit = 10 } = {}) {
@@ -117,13 +117,43 @@ export async function payAndCall({
   if (!settlement.success) {
     throw new Error(`Settlement failed: ${settlement.errorReason || 'UNKNOWN'}`);
   }
+  if (!/^[A-Fa-f0-9]{64}$/.test(String(settlement.transaction || ''))) {
+    throw new Error('/settle did not return a real Stellar transaction hash');
+  }
   steps.push(`[✓] Facilitator Settlement: ${settlement.transaction}`);
 
-  const txVerification = await verifyTransactionOnTestnet(settlement.transaction, env);
+  const txVerification = await waitForTransactionOnTestnet(settlement.transaction, {
+    expectedNetwork: paymentRequirements.network,
+    expectedAmountAtomic: paymentRequirements.amount,
+    expectedRecipient: paymentRequirements.payTo,
+    expectedPayer: settlement.payer || env.buyerWalletId,
+    envOverrides: env,
+  });
   if (!txVerification.exists) {
     throw new Error(`Transaction ${settlement.transaction} was not found on Stellar testnet`);
   }
-  steps.push('[✓] Testnet Verification: Transaction confirmed on Stellar testnet');
+  if (!txVerification.validations.success) {
+    throw new Error(`Transaction ${settlement.transaction} was found but did not execute successfully`);
+  }
+  if (!txVerification.validations.network) {
+    throw new Error(`Transaction ${settlement.transaction} was not verified on Stellar testnet`);
+  }
+  if (!txVerification.validations.asset) {
+    throw new Error(`Transaction ${settlement.transaction} did not transfer the expected asset`);
+  }
+  if (!txVerification.validations.amount) {
+    throw new Error(`Transaction ${settlement.transaction} did not transfer the expected amount`);
+  }
+  if (!txVerification.validations.recipient) {
+    throw new Error(`Transaction ${settlement.transaction} did not pay the expected recipient`);
+  }
+  if (!(settlement.payer ? txVerification.validations.payer : txVerification.transferEvent?.from === env.buyerWalletId)) {
+    throw new Error(`Transaction ${settlement.transaction} did not debit the expected buyer account`);
+  }
+  if (!txVerification.validations.linkedToSettlement) {
+    throw new Error(`Transaction ${settlement.transaction} could not be linked to the expected x402 settlement transfer`);
+  }
+  steps.push('[✓] Testnet Verification: Verified successful USDC transfer on Stellar testnet');
 
   const retried = await retryPaidResource({
     url: initial.url,
@@ -144,6 +174,7 @@ export async function payAndCall({
     verification,
     settlement,
     transactionVerification: txVerification,
+    verifiedBeforePaidRetry: true,
     result: retried.body,
     payment: {
       amount: paymentRequirements.extra?.amountDisplay || X402_CONFIG.amountDisplay,
@@ -188,6 +219,7 @@ export async function runAutonomousFlow({
     verification: execution.verification,
     settlement: execution.settlement,
     transactionVerification: execution.transactionVerification,
+    verifiedBeforePaidRetry: execution.verifiedBeforePaidRetry,
     transactionHash: execution.settlement.transaction,
     explorerUrl,
     result: execution.result,

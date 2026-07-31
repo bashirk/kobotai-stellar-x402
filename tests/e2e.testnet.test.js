@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, rm } from 'node:fs/promises';
@@ -8,11 +9,11 @@ import { startBazaarServer } from '../apps/bazaar/src/server.js';
 import { startDemoApiServer } from '../apps/demo-api/src/server.js';
 import { startFacilitatorServer } from '../apps/facilitator/src/server.js';
 import { runAutonomousFlow } from '../packages/agent-sdk/src/index.js';
-import { resolveEnv } from '../packages/seller-sdk/src/index.js';
+import { assertRealStellarConfig, assertTestnetReadiness, resolveEnv, X402_CONFIG } from '../packages/seller-sdk/src/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(__dirname, '..', '.tmp', `e2e-testnet-${Date.now()}`);
-const baseEnv = resolveEnv({
+const testEnvOverrides = {
   DATA_DIR: dataDir,
   FACILITATOR_PORT: 4201,
   BAZAAR_PORT: 4202,
@@ -22,27 +23,32 @@ const baseEnv = resolveEnv({
   BAZAAR_BASE_URL: 'http://127.0.0.1:4202',
   DEMO_API_BASE_URL: 'http://127.0.0.1:4203',
   DEMO_AGENT_BASE_URL: 'http://127.0.0.1:4205',
-});
-
-const hasRealConfig = Boolean(
-  baseEnv.sellerWalletId &&
-  baseEnv.buyerWalletSecret &&
-  baseEnv.facilitatorSettlementSecret &&
-  baseEnv.facilitatorFeeBumpSecret,
-);
+};
+const baseEnv = resolveEnv(testEnvOverrides);
 
 const servers = [];
+let readiness;
+let setupPromise;
 
-before(async () => {
-  if (!hasRealConfig) {
-    return;
+async function ensureTestStackStarted() {
+  if (!setupPromise) {
+    setupPromise = (async () => {
+      assertRealStellarConfig(testEnvOverrides);
+      readiness = await assertTestnetReadiness(testEnvOverrides);
+
+      await rm(dataDir, { recursive: true, force: true });
+      await mkdir(dataDir, { recursive: true });
+      servers.push(await startBazaarServer(testEnvOverrides));
+      servers.push(await startFacilitatorServer(testEnvOverrides));
+      servers.push(await startDemoApiServer(testEnvOverrides));
+    })();
   }
 
-  await rm(dataDir, { recursive: true, force: true });
-  await mkdir(dataDir, { recursive: true });
-  servers.push(await startBazaarServer(baseEnv));
-  servers.push(await startFacilitatorServer(baseEnv));
-  servers.push(await startDemoApiServer(baseEnv));
+  return setupPromise;
+}
+
+before(async () => {
+  await ensureTestStackStarted();
 });
 
 after(async () => {
@@ -55,13 +61,15 @@ after(async () => {
   await rm(dataDir, { recursive: true, force: true });
 });
 
-test('TESTNET-E2E agent -> bazaar -> 402 -> sign -> verify -> settle -> retry -> paid response', { skip: !hasRealConfig }, async () => {
+test('TESTNET-E2E agent -> bazaar -> 402 -> sign -> verify -> settle -> retry -> paid response', async () => {
+  await ensureTestStackStarted();
+
   const result = await runAutonomousFlow({
     query: 'Find an API for tomato prices in Lagos',
     parameters: { product: 'tomatoes', location: 'lagos' },
     bazaarBaseUrl: baseEnv.bazaarBaseUrl,
     facilitatorBaseUrl: baseEnv.facilitatorBaseUrl,
-    envOverrides: baseEnv,
+    envOverrides: testEnvOverrides,
   });
 
   assert.equal(result.resource.id, 'kobotai-market-price');
@@ -69,8 +77,33 @@ test('TESTNET-E2E agent -> bazaar -> 402 -> sign -> verify -> settle -> retry ->
   assert.equal(result.payment.network, 'stellar:testnet');
   assert.equal(result.verificationStatus, 'verified');
   assert.equal(result.settlementStatus, 'settled');
-  assert.equal(result.transactionVerification.exists, true);
-  assert.equal(result.result.averagePrice, 18500);
+  assert.equal(result.verifiedBeforePaidRetry, true);
+
   assert.match(result.transactionHash, /^[A-Fa-f0-9]{64}$/);
   assert.ok(result.explorerUrl.includes(result.transactionHash));
+
+  assert.equal(result.transactionVerification.exists, true);
+  assert.equal(result.transactionVerification.successful, true);
+  assert.equal(result.transactionVerification.network, 'stellar:testnet');
+  assert.equal(result.transactionVerification.networkPassphrase, 'Test SDF Network ; September 2015');
+  assert.equal(result.transactionVerification.validations.hash, true);
+  assert.equal(result.transactionVerification.validations.network, true);
+  assert.equal(result.transactionVerification.validations.success, true);
+  assert.equal(result.transactionVerification.validations.asset, true);
+  assert.equal(result.transactionVerification.validations.amount, true);
+  assert.equal(result.transactionVerification.validations.recipient, true);
+  assert.equal(result.transactionVerification.validations.payer, true);
+  assert.equal(result.transactionVerification.validations.linkedToSettlement, true);
+
+  assert.equal(result.transactionVerification.transferEvent?.asset, readiness.expectedUsdcAsset);
+  assert.equal(result.transactionVerification.transferEvent?.amountAtomic, String(X402_CONFIG.amountAtomic));
+  assert.equal(result.transactionVerification.transferEvent?.to, readiness.sellerPublicKey);
+  assert.equal(result.transactionVerification.transferEvent?.from, readiness.buyerPublicKey);
+
+  assert.equal(result.settlement.transaction, result.transactionHash);
+  assert.equal(result.result.settlementTx, result.transactionHash);
+  assert.equal(result.result.averagePrice, 18500);
+
+  console.log(`REAL STELLAR TESTNET TRANSACTION: ${result.transactionHash}`);
+  console.log(`EXPLORER: ${result.explorerUrl}`);
 });

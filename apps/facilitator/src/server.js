@@ -8,7 +8,7 @@ import {
   recordSettlement,
   resolveEnv,
   sendJson,
-  upsertResource,
+  waitForTransactionOnTestnet,
 } from '../../../packages/seller-sdk/src/index.js';
 
 async function catalogPayment(paymentPayload, paymentRequirements, env) {
@@ -94,6 +94,22 @@ export function createFacilitatorServer(envOverrides = {}) {
 
         const result = await facilitator.settle(body.paymentPayload, body.paymentRequirements);
         if (result.success) {
+          if (!/^[A-Fa-f0-9]{64}$/.test(String(result.transaction || ''))) {
+            throw new Error('/settle did not return a real Stellar transaction hash');
+          }
+
+          const chainVerification = await waitForTransactionOnTestnet(result.transaction, {
+            expectedNetwork: body.paymentRequirements.network,
+            expectedAmountAtomic: body.paymentRequirements.amount,
+            expectedRecipient: body.paymentRequirements.payTo,
+            expectedPayer: result.payer || null,
+            envOverrides: env,
+          });
+
+          if (!chainVerification.exists || !chainVerification.validations.success || !chainVerification.validations.asset || !chainVerification.validations.amount || !chainVerification.validations.recipient || (result.payer && !chainVerification.validations.payer)) {
+            throw new Error(`Submitted settlement transaction ${result.transaction} could not be strictly verified on Stellar testnet`);
+          }
+
           await recordSettlement({
             paymentPayload: body.paymentPayload,
             paymentRequirements: body.paymentRequirements,
