@@ -37,7 +37,7 @@ const html = `<!DOCTYPE html>
         <label for="query">Search query</label>
         <input id="query" value="Find an API that provides tomato prices in Lagos." />
         <div style="margin-top: 16px">
-          <span class="pill">KobotAI Market Price API</span>
+          <span class="pill">KobotAI Market Prices API</span>
           <span class="pill">0.01 USDC</span>
           <span class="pill">Stellar Testnet</span>
         </div>
@@ -117,9 +117,9 @@ const html = `<!DOCTYPE html>
           networkElement.textContent = data.payment.network;
           verificationStatusElement.textContent = data.verificationStatus;
           settlementStatusElement.textContent = data.settlementStatus;
-          transactionHashElement.textContent = data.transactionHash;
-          explorerElement.innerHTML = '<a href="' + data.explorerUrl + '" target="_blank" rel="noreferrer">View on Stellar Expert</a>';
-          testnetVerificationElement.textContent = data.transactionVerification.exists ? 'confirmed on Stellar testnet' : 'not found';
+          transactionHashElement.textContent = data.transactionHash || 'not returned by seller';
+          explorerElement.innerHTML = data.explorerUrl ? '<a href="' + data.explorerUrl + '" target="_blank" rel="noreferrer">View on Stellar Expert</a>' : 'seller-managed verification';
+          testnetVerificationElement.textContent = data.transactionVerification ? (data.transactionVerification.exists ? 'confirmed on Stellar testnet' : 'not found') : 'seller-managed verification';
           payloadElement.textContent = JSON.stringify(data.result, null, 2);
         } catch (error) {
           payloadElement.textContent = error.message;

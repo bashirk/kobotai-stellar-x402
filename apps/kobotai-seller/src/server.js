@@ -23,12 +23,12 @@ export function createKobotAiMarketPriceResource(envOverrides = {}) {
   const url = resolveKobotAiResourceUrl(envOverrides);
 
   return {
-    id: 'kobotai-market-price',
+    id: 'kobotai-market-prices',
     url,
     resource: url,
     type: 'http',
-    name: 'KobotAI Market Price API',
-    description: 'KobotAI market price API for agricultural commodity prices in Nigerian markets, including tomato prices in Lagos.',
+    name: 'KobotAI Market Prices API',
+    description: 'Paid HTTP API for commodity market intelligence, including tomato prices in Lagos.',
     network: X402_CONFIG.network,
     payTo: env.sellerWalletId,
     asset: X402_CONFIG.assetSymbol,
@@ -43,29 +43,30 @@ export function createKobotAiMarketPriceResource(envOverrides = {}) {
       properties: {
         product: { type: 'string' },
         location: { type: 'string' },
-        averagePrice: { type: 'number' },
+        price: { type: 'number' },
         currency: { type: 'string' },
         unit: { type: 'string' },
+        timestamp: { type: 'string' },
       },
-      required: ['product', 'location', 'averagePrice', 'currency', 'unit'],
+      required: ['product', 'location', 'price', 'currency', 'unit', 'timestamp'],
     },
     metadata: {
       resourceType: 'http',
       httpMethod: 'GET',
       parameters: ['product', 'location'],
       parameterDescriptions: {
-        product: 'Agricultural product to price, for example tomatoes.',
-        location: 'Market or city to price the product in, for example lagos.',
+        product: 'Commodity or produce name to price, for example tomatoes.',
+        location: 'Target market or city to price against, for example Lagos.',
       },
       parameterDefinitions: {
         product: {
           type: 'string',
-          description: 'Agricultural product to price, for example tomatoes.',
+          description: 'Commodity or produce name to price, for example tomatoes.',
           required: true,
         },
         location: {
           type: 'string',
-          description: 'Market or city to price the product in, for example lagos.',
+          description: 'Target market or city to price against, for example Lagos.',
           required: true,
         },
       },
@@ -77,9 +78,10 @@ export function createKobotAiMarketPriceResource(envOverrides = {}) {
         properties: {
           product: { type: 'string' },
           location: { type: 'string' },
-          averagePrice: { type: 'number' },
+          price: { type: 'number' },
           currency: { type: 'string' },
           unit: { type: 'string' },
+          timestamp: { type: 'string' },
         },
       },
       paymentScheme: X402_CONFIG.scheme,
@@ -137,12 +139,12 @@ export async function startKobotAiSellerServer(envOverrides = {}) {
   return server;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === 'file://' + process.argv[1]) {
   startKobotAiSellerServer()
     .then(() => {
       const env = resolveEnv();
-      console.log(`KobotAI seller catalog publisher listening on ${env.demoApiBaseUrl}`);
-      console.log(`Publishing resource URL: ${resolveKobotAiResourceUrl()}`);
+      console.log('KobotAI seller catalog publisher listening on ' + env.demoApiBaseUrl);
+      console.log('Publishing resource URL: ' + resolveKobotAiResourceUrl());
     })
     .catch((error) => {
       console.error(error);

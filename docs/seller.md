@@ -26,7 +26,7 @@ A seller integrates with the marketplace by:
 
 Its role is to:
 
-- define the KobotAI Market Price API resource metadata
+- define the KobotAI Market Prices API resource metadata
 - point discovery at `https://kobotai.co/api/v1/market-prices`
 - publish that resource into Bazaar through the generic `/internal/catalog` API
 
@@ -104,10 +104,10 @@ You should also include:
 
 ```json
 {
-  "id": "kobotai-market-price",
+  "id": "kobotai-market-prices",
   "url": "https://kobotai.co/api/v1/market-prices",
   "type": "http",
-  "name": "KobotAI Market Price API",
+  "name": "KobotAI Market Prices API",
   "description": "KobotAI market price API for agricultural commodity prices in Nigerian markets, including tomato prices in Lagos.",
   "network": "stellar:testnet",
   "payTo": "G...SELLER",

@@ -74,8 +74,8 @@ test('TESTNET-E2E agent -> bazaar -> 402 -> sign -> verify -> settle -> retry ->
     envOverrides: testEnvOverrides,
   });
 
-  assert.equal(result.resource.id, 'kobotai-market-price');
-  assert.equal(result.resource.name, 'KobotAI Market Price API');
+  assert.equal(result.resource.id, 'kobotai-market-prices');
+  assert.equal(result.resource.name, 'KobotAI Market Prices API');
   assert.ok(result.resource.url.endsWith('/api/v1/market-prices'));
   assert.ok(result.invokedUrl.startsWith(`${testEnvOverrides.DEMO_API_BASE_URL}/api/v1/market-prices`));
   assert.equal(result.payment.asset, 'USDC');
@@ -107,7 +107,7 @@ test('TESTNET-E2E agent -> bazaar -> 402 -> sign -> verify -> settle -> retry ->
 
   assert.equal(result.settlement.transaction, result.transactionHash);
   assert.equal(result.result.settlementTx, result.transactionHash);
-  assert.equal(result.result.source, 'KobotAI Market Price API');
+  assert.equal(result.result.source, 'KobotAI Market Prices API');
   assert.equal(result.result.averagePrice, 18500);
 
   console.log(`REAL STELLAR TESTNET TRANSACTION: ${result.transactionHash}`);

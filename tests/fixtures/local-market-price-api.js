@@ -26,9 +26,9 @@ export function createLocalKobotAiMarketPriceResource(envOverrides = {}) {
   const url = `${env.demoApiBaseUrl}/api/v1/market-prices`;
 
   return {
-    id: 'kobotai-market-price',
+    id: 'kobotai-market-prices',
     type: 'http',
-    name: 'KobotAI Market Price API',
+    name: 'KobotAI Market Prices API',
     description: 'KobotAI market price API for agricultural commodity prices in Nigerian markets, including tomato prices in Lagos.',
     url,
     resource: url,
@@ -46,13 +46,15 @@ export function createLocalKobotAiMarketPriceResource(envOverrides = {}) {
       properties: {
         product: { type: 'string' },
         location: { type: 'string' },
+        price: { type: 'number' },
         averagePrice: { type: 'number' },
         currency: { type: 'string' },
         unit: { type: 'string' },
+        timestamp: { type: 'string' },
         source: { type: 'string' },
         settlementTx: { type: 'string' },
       },
-      required: ['product', 'location', 'averagePrice', 'currency', 'unit', 'source', 'settlementTx'],
+      required: ['product', 'location', 'price', 'averagePrice', 'currency', 'unit', 'timestamp', 'source', 'settlementTx'],
     },
     metadata: {
       resourceType: 'http',
@@ -82,9 +84,11 @@ export function createLocalKobotAiMarketPriceResource(envOverrides = {}) {
         properties: {
           product: { type: 'string' },
           location: { type: 'string' },
+          price: { type: 'number' },
           averagePrice: { type: 'number' },
           currency: { type: 'string' },
           unit: { type: 'string' },
+          timestamp: { type: 'string' },
           source: { type: 'string' },
           settlementTx: { type: 'string' },
         },
@@ -108,7 +112,7 @@ export function createLocalMarketPriceApiServer(envOverrides = {}) {
       const url = new URL(req.url, 'http://127.0.0.1');
 
       if (req.method === 'GET' && url.pathname === '/healthz') {
-        return sendJson(res, 200, { ok: true, service: 'local-kobotai-market-price-fixture' });
+        return sendJson(res, 200, { ok: true, service: 'local-kobotai-market-prices-fixture' });
       }
 
       if (req.method === 'GET' && url.pathname === '/api/v1/market-prices') {
@@ -163,10 +167,12 @@ export function createLocalMarketPriceApiServer(envOverrides = {}) {
           {
             product,
             location,
+            price: marketPriceFor(product, location),
             averagePrice: marketPriceFor(product, location),
             currency: 'NGN',
             unit: 'crate',
-            source: 'KobotAI Market Price API',
+            timestamp: new Date().toISOString(),
+            source: 'KobotAI Market Prices API',
             settlementTx: verification.settlement.transaction,
             explorerUrl: explorerUrlForTransaction(verification.settlement.transaction),
           },

@@ -100,7 +100,7 @@ If the returned transaction cannot be found on Stellar testnet, the test fails.
 ## Default flow
 
 - Search query: `Find an API that provides tomato prices in Lagos.`
-- Resource: `kobotai-market-price`
+- Resource: `kobotai-market-prices`
 - Price: `0.01 USDC`
 - Network: `stellar:testnet`
 

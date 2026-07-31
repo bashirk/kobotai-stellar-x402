@@ -12,6 +12,7 @@ import {
   searchResources,
   upsertResource,
 } from '../packages/seller-sdk/src/index.js';
+import { getPaymentRequiredFromResponse } from '../packages/agent-sdk/src/index.js';
 import { startBazaarServer } from '../apps/bazaar/src/server.js';
 import { createKobotAiMarketPriceResource, startKobotAiSellerServer } from '../apps/kobotai-seller/src/server.js';
 
@@ -59,15 +60,15 @@ test('TEST-02 Bazaar search resolves the KobotAI resource from seller-published 
     servers.push(await startKobotAiSellerServer(env));
 
     const results = await searchResources({ query: 'Find an API that provides tomato prices in Lagos.', limit: 5, offset: 0 }, env);
-    assert.equal(results[0].id, 'kobotai-market-price');
-    assert.equal(results[0].name, 'KobotAI Market Price API');
+    assert.equal(results[0].id, 'kobotai-market-prices');
+    assert.equal(results[0].name, 'KobotAI Market Prices API');
     assert.equal(results[0].url, 'https://kobotai.co/api/v1/market-prices');
     assert.equal(results[0].type, 'http');
     assert.equal(results[0].price, '0.01');
     assert.equal(results[0].asset, 'USDC');
     assert.equal(results[0].metadata.httpMethod, 'GET');
-    assert.equal(results[0].metadata.parameterDescriptions.product, 'Agricultural product to price, for example tomatoes.');
-    assert.equal(results[0].metadata.parameterDescriptions.location, 'Market or city to price the product in, for example lagos.');
+    assert.equal(results[0].metadata.parameterDescriptions.product, 'Commodity or produce name to price, for example tomatoes.');
+    assert.equal(results[0].metadata.parameterDescriptions.location, 'Target market or city to price against, for example Lagos.');
     assert.ok(results[0].relevance >= 0.8);
   } finally {
     await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve)))).catch(() => undefined);
@@ -136,7 +137,82 @@ test('TEST-04 KobotAI resource metadata can be inserted generically without Baza
     assert.equal(inserted.valid, true);
     assert.equal(inserted.resource.url, 'https://kobotai.co/api/v1/market-prices');
     assert.equal(inserted.resource.routeTemplate, '/api/v1/market-prices?product={product}&location={location}');
+    assert.equal(inserted.resource.id, 'kobotai-market-prices');
+    assert.equal(inserted.resource.name, 'KobotAI Market Prices API');
+    assert.equal(inserted.resource.outputSchema.properties.price.type, 'number');
+    assert.equal(inserted.resource.outputSchema.properties.timestamp.type, 'string');
   } finally {
     await rm(dataDir, { recursive: true, force: true });
   }
+});
+
+
+test('TEST-05 agent SDK normalizes the live KobotAI x402 challenge into a signable payment requirement', async () => {
+  const discovery = {
+    id: 'kobotai-market-prices',
+    name: 'KobotAI Market Prices API',
+    description: 'Paid HTTP API for commodity market intelligence, including tomato prices in Lagos.',
+    url: 'https://kobotai.co/api/v1/market-prices',
+    resourceType: 'http',
+    method: 'GET',
+    network: 'stellar:testnet',
+    payment: {
+      x402Version: 2,
+      scheme: 'exact',
+      asset: 'USDC',
+      price: '0.01',
+      feeSponsorship: true,
+    },
+    parameters: {
+      product: {
+        type: 'string',
+        required: true,
+        description: 'Commodity or produce name to price, for example tomatoes.',
+      },
+      location: {
+        type: 'string',
+        required: true,
+        description: 'Target market or city to price against, for example Lagos.',
+      },
+    },
+    tags: ['market-intelligence', 'agriculture', 'pricing', 'nigeria', 'tomatoes'],
+  };
+
+  const response = new Response(JSON.stringify({
+    error: 'X402 payment required',
+    payment: {
+      x402Version: 2,
+      scheme: 'exact',
+      network: 'stellar:testnet',
+      asset: 'USDC',
+      amount: '0.01',
+      feeSponsorship: true,
+      facilitator: 'https://facilitator.example/verify',
+      payTo: 'GSELLERTESTNETACCOUNTEXAMPLE1234567890',
+      discovery,
+    },
+  }), {
+    status: 402,
+    headers: {
+      'content-type': 'application/json',
+      'X402-Discovery': JSON.stringify(discovery),
+      'WWW-Authenticate': 'X402 x402-version="2", scheme="exact", network="stellar:testnet", asset="USDC", amount="0.01", resource="https://kobotai.co/api/v1/market-prices", facilitator="https://facilitator.example/verify", payTo="GSELLERTESTNETACCOUNTEXAMPLE1234567890"',
+    },
+  });
+
+  const body = await response.json();
+  const challenge = await getPaymentRequiredFromResponse({ response, body });
+
+  assert.equal(challenge.mode, 'seller-verification');
+  assert.equal(challenge.paymentRequired.x402Version, 2);
+  assert.equal(challenge.paymentRequired.resource.id, 'kobotai-market-prices');
+  assert.equal(challenge.paymentRequired.resource.name, 'KobotAI Market Prices API');
+  assert.equal(challenge.paymentRequired.resource.metadata.httpMethod, 'GET');
+  assert.equal(challenge.paymentRequired.resource.metadata.parameterDefinitions.product.description, 'Commodity or produce name to price, for example tomatoes.');
+  assert.equal(challenge.paymentRequired.resource.metadata.parameterDefinitions.location.description, 'Target market or city to price against, for example Lagos.');
+  assert.equal(challenge.paymentRequired.accepts[0].scheme, 'exact');
+  assert.equal(challenge.paymentRequired.accepts[0].network, 'stellar:testnet');
+  assert.equal(challenge.paymentRequired.accepts[0].payTo, 'GSELLERTESTNETACCOUNTEXAMPLE1234567890');
+  assert.equal(challenge.paymentRequired.accepts[0].extra.assetSymbol, 'USDC');
+  assert.equal(challenge.paymentRequired.accepts[0].extra.amountDisplay, '0.01');
 });

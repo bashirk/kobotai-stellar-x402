@@ -7,7 +7,7 @@ Those remain in the generic facilitator.
 
 ## What it does
 
-- defines the KobotAI Market Price API resource metadata
+- defines the KobotAI Market Prices API resource metadata
 - points Bazaar discovery at `https://kobotai.co/api/v1/market-prices`
 - publishes that resource to Bazaar through the generic catalog API
 
