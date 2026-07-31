@@ -1,0 +1,5 @@
+{
+  "name": "@kobotai/demo-agent",
+  "private": true,
+  "type": "module"
+}

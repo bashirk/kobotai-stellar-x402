@@ -1,0 +1,37 @@
+{
+  "name": "kobotai-stellar-x402",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build-check.js",
+    "test": "node --test tests/**/*.test.js",
+    "test:testnet": "node --test tests/e2e.testnet.test.js",
+    "setup:testnet": "node scripts/setup-testnet.js",
+    "dev:all": "node scripts/dev-all.js",
+    "dev:facilitator": "node apps/facilitator/src/server.js",
+    "dev:bazaar": "node apps/bazaar/src/server.js",
+    "dev:demo-api": "node apps/demo-api/src/server.js",
+    "dev:demo-agent": "node apps/demo-agent/src/server.js",
+    "dev:mcp": "node apps/mcp-server/src/server.js",
+    "demo:cli": "node apps/demo-agent/src/cli.js"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^16.2.0",
+    "@x402/core": "^2.20.0",
+    "@x402/express": "^2.20.0",
+    "@x402/fetch": "^2.20.0",
+    "@x402/stellar": "^2.20.0",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "helmet": "^8.3.0"
+  }
+}

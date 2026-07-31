@@ -1,0 +1,18 @@
+version: '3.9'
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    ports:
+      - '5432:5432'
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: kobotai_stellar_bazaar
+  redis:
+    image: redis:7-alpine
+    ports:
+      - '6379:6379'
+
+# The current prototype runs without these containers by default.
+# They are included to align with the PRD's target topology and to make
+# a future pgVector/Redis-backed upgrade straightforward.

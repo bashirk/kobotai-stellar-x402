@@ -1,0 +1,5 @@
+{
+  "name": "@kobotai/demo-api",
+  "private": true,
+  "type": "module"
+}

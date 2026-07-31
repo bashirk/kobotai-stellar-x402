@@ -1,0 +1,5 @@
+{
+  "name": "@kobotai/mcp-server",
+  "private": true,
+  "type": "module"
+}

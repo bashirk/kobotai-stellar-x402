@@ -1,0 +1,34 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+.yarn/install-state.gz
+
+# local env files
+.env*
+!.env.example
+
+# build / coverage
+/build
+/coverage
+*.tsbuildinfo
+
+# app outputs
+/.next/
+/out/
+
+# local data
+/.tmp/
+data/*.json
+!data/.gitkeep
+
+# misc
+.DS_Store
+*.pem
+.vercel
+.cursor/
+
+# logs / debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

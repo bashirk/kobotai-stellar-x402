@@ -1,0 +1,5 @@
+{
+  "name": "@kobotai/agent-sdk",
+  "private": true,
+  "type": "module"
+}
