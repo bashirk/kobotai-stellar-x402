@@ -126,6 +126,8 @@ The test will:
    - settlement result is linked to the actual transaction
 10. retry the protected API only after the real settlement has been verified
 
+At the moment, the strict testnet acceptance path uses the local KobotAI-style protected fixture in `tests/fixtures/local-market-price-api.js` while the real `https://kobotai.co/api/v1/market-prices` endpoint is still being deployed. The Stellar settlement itself is still fully real on testnet.
+
 Successful output includes:
 
 ```text

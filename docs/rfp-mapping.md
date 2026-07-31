@@ -7,7 +7,8 @@
 | Sponsored fees | `GET /supported` returns `areFeesSponsored: true` |
 | Bazaar discovery | `apps/bazaar/src/server.js` |
 | Natural language search | token-based semantic-ish ranking in `searchResources` |
-| Automatic resource cataloging | facilitator posts metadata to `/internal/catalog` |
-| Protected HTTP resource | `apps/demo-api/src/server.js` |
+| Automatic resource cataloging | seller publisher and facilitator both use generic `/internal/catalog` |
+| KobotAI seller publisher | `apps/kobotai-seller/src/server.js` |
+| Strict protected HTTP test fixture | `tests/fixtures/local-market-price-api.js` |
 | MCP interface | `apps/mcp-server/src/server.js` |
 | Open source license | `LICENSE` |

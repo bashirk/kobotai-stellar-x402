@@ -8,11 +8,12 @@ import {
   X402_CONFIG,
   buildCatalogEntryFromFacilitatorRequest,
   createPaymentRequired,
-  defaultDemoResource,
   ensureDataFiles,
   searchResources,
   upsertResource,
 } from '../packages/seller-sdk/src/index.js';
+import { startBazaarServer } from '../apps/bazaar/src/server.js';
+import { createKobotAiMarketPriceResource, startKobotAiSellerServer } from '../apps/kobotai-seller/src/server.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -37,24 +38,41 @@ test('TEST-01 createPaymentRequired emits Stellar x402 v2 exact USDC requirement
   assert.equal(paymentRequired.accepts[0].extra.areFeesSponsored, true);
 });
 
-test('TEST-02 Bazaar search continues to resolve the default KobotAI resource', async () => {
+test('TEST-02 Bazaar search resolves the KobotAI resource from seller-published discovery metadata', async () => {
   const dataDir = path.join(__dirname, '..', '.tmp', `unit-${Date.now()}`);
   const env = {
     DATA_DIR: dataDir,
-    DEMO_API_BASE_URL: 'http://127.0.0.1:4103',
+    BAZAAR_PORT: 4312,
+    DEMO_API_PORT: 4313,
+    BAZAAR_BASE_URL: 'http://127.0.0.1:4312',
+    DEMO_API_BASE_URL: 'http://127.0.0.1:4313',
     SELLER_WALLET_ID: 'GDEFAULTSELLER1234567890',
+    KOBOTAI_RESOURCE_URL: 'https://kobotai.co/api/v1/market-prices',
   };
 
+  const servers = [];
   await rm(dataDir, { recursive: true, force: true });
   await mkdir(dataDir, { recursive: true });
-  await ensureDataFiles(env);
-  await upsertResource(defaultDemoResource(env), env);
 
-  const results = await searchResources({ query: 'Find an API for tomato prices in Lagos', limit: 5, offset: 0 }, env);
-  assert.equal(results[0].id, 'kobotai-market-price');
-  assert.ok(results[0].relevance >= 0.8);
+  try {
+    servers.push(await startBazaarServer(env));
+    servers.push(await startKobotAiSellerServer(env));
 
-  await rm(dataDir, { recursive: true, force: true });
+    const results = await searchResources({ query: 'Find an API that provides tomato prices in Lagos.', limit: 5, offset: 0 }, env);
+    assert.equal(results[0].id, 'kobotai-market-price');
+    assert.equal(results[0].name, 'KobotAI Market Price API');
+    assert.equal(results[0].url, 'https://kobotai.co/api/v1/market-prices');
+    assert.equal(results[0].type, 'http');
+    assert.equal(results[0].price, '0.01');
+    assert.equal(results[0].asset, 'USDC');
+    assert.equal(results[0].metadata.httpMethod, 'GET');
+    assert.equal(results[0].metadata.parameterDescriptions.product, 'Agricultural product to price, for example tomatoes.');
+    assert.equal(results[0].metadata.parameterDescriptions.location, 'Market or city to price the product in, for example lagos.');
+    assert.ok(results[0].relevance >= 0.8);
+  } finally {
+    await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve)))).catch(() => undefined);
+    await rm(dataDir, { recursive: true, force: true });
+  }
 });
 
 test('TEST-03 catalog conversion preserves resource metadata for Bazaar auto-registration', () => {
@@ -69,6 +87,12 @@ test('TEST-03 catalog conversion preserves resource metadata for Bazaar auto-reg
         parameters: ['location'],
         tags: ['okra', 'prices'],
         source: 'Custom Demo',
+        metadata: {
+          httpMethod: 'GET',
+          parameterDescriptions: {
+            location: 'Target market or city.',
+          },
+        },
       },
     },
     {
@@ -76,6 +100,7 @@ test('TEST-03 catalog conversion preserves resource metadata for Bazaar auto-reg
       payTo: 'GSELLER123',
       asset: 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA',
       amount: '100000',
+      scheme: 'exact',
       extra: {
         assetSymbol: 'USDC',
         amountDisplay: '0.01',
@@ -88,4 +113,30 @@ test('TEST-03 catalog conversion preserves resource metadata for Bazaar auto-reg
   assert.equal(resource.price, '0.01');
   assert.equal(resource.payTo, 'GSELLER123');
   assert.equal(resource.metadata.assetAddress, 'CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA');
+  assert.equal(resource.metadata.httpMethod, 'GET');
+  assert.equal(resource.metadata.parameterDescriptions.location, 'Target market or city.');
+});
+
+test('TEST-04 KobotAI resource metadata can be inserted generically without Bazaar hardcoding', async () => {
+  const dataDir = path.join(__dirname, '..', '.tmp', `unit-resource-${Date.now()}`);
+  const env = {
+    DATA_DIR: dataDir,
+    SELLER_WALLET_ID: 'GDEFAULTSELLER1234567890',
+    KOBOTAI_RESOURCE_URL: 'https://kobotai.co/api/v1/market-prices',
+  };
+
+  await rm(dataDir, { recursive: true, force: true });
+  await mkdir(dataDir, { recursive: true });
+
+  try {
+    await ensureDataFiles(env);
+    const resource = createKobotAiMarketPriceResource(env);
+    const inserted = await upsertResource(resource, env);
+
+    assert.equal(inserted.valid, true);
+    assert.equal(inserted.resource.url, 'https://kobotai.co/api/v1/market-prices');
+    assert.equal(inserted.resource.routeTemplate, '/api/v1/market-prices?product={product}&location={location}');
+  } finally {
+    await rm(dataDir, { recursive: true, force: true });
+  }
 });

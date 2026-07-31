@@ -49,9 +49,9 @@ export const X402_CONFIG = Object.freeze({
   maxTimeoutSeconds: 60,
 });
 
-const DEFAULT_DEMO_RESOURCE_ID = 'kobotai-market-price';
-const DEFAULT_DEMO_NAME = 'KobotAI Market Price API';
-const DEFAULT_DEMO_DESCRIPTION = 'Provides market price information for agricultural products in Nigerian cities.';
+const DEFAULT_RESOURCE_ID = 'resource';
+const DEFAULT_RESOURCE_NAME = 'HTTP Paid Resource';
+const DEFAULT_RESOURCE_DESCRIPTION = 'Protected HTTP resource exposed through the x402 marketplace.';
 
 function safePublicKeyFromSecret(secret) {
   if (!secret) return '';
@@ -435,7 +435,7 @@ export async function ensureDataFiles(envOverrides = {}) {
   try {
     await fs.access(resourcesPath);
   } catch {
-    await fs.writeFile(resourcesPath, JSON.stringify([defaultDemoResource(env)], null, 2));
+    await fs.writeFile(resourcesPath, JSON.stringify([], null, 2));
   }
 
   try {
@@ -447,33 +447,7 @@ export async function ensureDataFiles(envOverrides = {}) {
   return { resourcesPath, settlementsPath };
 }
 
-export function defaultDemoResource(envOverrides = {}) {
-  const env = resolveEnv(envOverrides);
-  const now = new Date().toISOString();
-  return {
-    id: DEFAULT_DEMO_RESOURCE_ID,
-    url: `${env.demoApiBaseUrl}/api/market-price`,
-    type: 'http',
-    name: DEFAULT_DEMO_NAME,
-    description: DEFAULT_DEMO_DESCRIPTION,
-    network: X402_CONFIG.network,
-    payTo: env.sellerWalletId,
-    asset: X402_CONFIG.assetSymbol,
-    price: X402_CONFIG.amountDisplay,
-    routeTemplate: '/api/market-price?product={product}&location={location}',
-    metadata: {
-      parameters: ['product', 'location'],
-      tags: ['tomato', 'tomatoes', 'lagos', 'agriculture', 'market-price', 'prices', 'nigeria'],
-      source: 'KobotAI Demo Market Data',
-      assetAddress: env.stellarUsdcAssetAddress,
-      amountAtomic: X402_CONFIG.amountAtomic,
-      explorerBaseUrl: 'https://stellar.expert/explorer/testnet/tx',
-    },
-    embedding: null,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
+
 
 async function readJsonFile(filePath, fallback) {
   try {
@@ -594,15 +568,16 @@ export async function searchResources({ query, limit = 20, offset = 0 }, envOver
 
 export function buildCatalogEntryFromFacilitatorRequest(paymentPayload, paymentRequirements) {
   const resource = paymentPayload?.resource || {};
-  const id = resource.id || slugify(resource.name || resource.resource || DEFAULT_DEMO_NAME);
   const metadata = resource.metadata || {};
+  const parameterDefinitions = metadata.parameterDefinitions || {};
+  const id = resource.id || slugify(resource.name || resource.resource || DEFAULT_RESOURCE_NAME);
 
   return {
     id,
     url: resource.url || resource.resource || '',
     type: resource.type || 'http',
-    name: resource.name || DEFAULT_DEMO_NAME,
-    description: resource.description || DEFAULT_DEMO_DESCRIPTION,
+    name: resource.name || DEFAULT_RESOURCE_NAME,
+    description: resource.description || DEFAULT_RESOURCE_DESCRIPTION,
     network: paymentRequirements.network,
     payTo: paymentRequirements.payTo,
     asset: paymentRequirements.extra?.assetSymbol || X402_CONFIG.assetSymbol,
@@ -610,10 +585,20 @@ export function buildCatalogEntryFromFacilitatorRequest(paymentPayload, paymentR
     routeTemplate: resource.routeTemplate || null,
     metadata: {
       parameters: resource.parameters || metadata.parameters || [],
+      parameterDescriptions: metadata.parameterDescriptions || {},
+      parameterDefinitions,
       tags: resource.tags || metadata.tags || [],
       source: resource.source || metadata.source || 'x402 metadata catalog',
+      httpMethod: metadata.httpMethod || 'GET',
+      resourceType: resource.type || metadata.resourceType || 'http',
+      mimeType: resource.mimeType || metadata.mimeType || 'application/json',
+      outputSchema: resource.outputSchema || metadata.outputSchema || null,
+      paymentScheme: paymentRequirements.scheme,
+      paymentNetwork: paymentRequirements.network,
+      paymentAsset: paymentRequirements.extra?.assetSymbol || X402_CONFIG.assetSymbol,
       assetAddress: paymentRequirements.asset,
       amountAtomic: paymentRequirements.amount,
+      explorerBaseUrl: metadata.explorerBaseUrl || 'https://stellar.expert/explorer/testnet/tx',
     },
     embedding: null,
   };
@@ -654,6 +639,42 @@ export async function upsertResource(entry, envOverrides = {}) {
 
   await writeJsonFile(resourcesPath, resources);
   return { valid: true, resource: record };
+}
+
+export async function publishCatalogResource(
+  resource,
+  {
+    bazaarBaseUrl = resolveEnv().bazaarBaseUrl,
+    retries = 8,
+    retryDelayMs = 500,
+  } = {},
+) {
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    try {
+      const response = await fetch(new URL('/internal/catalog', bazaarBaseUrl), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ resource }),
+      });
+
+      if (!response.ok) {
+        const body = await response.text().catch(() => '');
+        throw new Error(`Bazaar catalog request failed with status ${response.status}${body ? `: ${body}` : ''}`);
+      }
+
+      return response.json().catch(() => ({ ok: true, resource }));
+    } catch (error) {
+      lastError = error;
+      if (attempt < retries) {
+        await sleep(retryDelayMs);
+        continue;
+      }
+    }
+  }
+
+  throw lastError || new Error('Failed to publish catalog resource');
 }
 
 export async function getSettlements(envOverrides = {}) {

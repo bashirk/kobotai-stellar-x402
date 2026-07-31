@@ -18,7 +18,7 @@ function parseArgs(argv) {
 async function main() {
   const env = resolveEnv();
   const args = parseArgs(process.argv);
-  const query = args.query || 'Find an API for tomato prices in Lagos';
+  const query = args.query || 'Find an API that provides tomato prices in Lagos.';
   const product = args.product || 'tomatoes';
   const location = args.location || 'lagos';
 

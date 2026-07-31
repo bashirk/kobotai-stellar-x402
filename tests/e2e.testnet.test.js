@@ -6,23 +6,25 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { startBazaarServer } from '../apps/bazaar/src/server.js';
-import { startDemoApiServer } from '../apps/demo-api/src/server.js';
 import { startFacilitatorServer } from '../apps/facilitator/src/server.js';
 import { runAutonomousFlow } from '../packages/agent-sdk/src/index.js';
+import { startLocalMarketPriceApiServer } from './fixtures/local-market-price-api.js';
 import { assertRealStellarConfig, assertTestnetReadiness, resolveEnv, X402_CONFIG } from '../packages/seller-sdk/src/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.join(__dirname, '..', '.tmp', `e2e-testnet-${Date.now()}`);
+const runId = Date.now();
+const basePort = 4200 + Math.floor(Math.random() * 2000);
+const dataDir = path.join(__dirname, '..', '.tmp', `e2e-testnet-${runId}`);
 const testEnvOverrides = {
   DATA_DIR: dataDir,
-  FACILITATOR_PORT: 4201,
-  BAZAAR_PORT: 4202,
-  DEMO_API_PORT: 4203,
-  DEMO_AGENT_PORT: 4205,
-  FACILITATOR_BASE_URL: 'http://127.0.0.1:4201',
-  BAZAAR_BASE_URL: 'http://127.0.0.1:4202',
-  DEMO_API_BASE_URL: 'http://127.0.0.1:4203',
-  DEMO_AGENT_BASE_URL: 'http://127.0.0.1:4205',
+  FACILITATOR_PORT: basePort + 1,
+  BAZAAR_PORT: basePort + 2,
+  DEMO_API_PORT: basePort + 3,
+  DEMO_AGENT_PORT: basePort + 5,
+  FACILITATOR_BASE_URL: `http://127.0.0.1:${basePort + 1}`,
+  BAZAAR_BASE_URL: `http://127.0.0.1:${basePort + 2}`,
+  DEMO_API_BASE_URL: `http://127.0.0.1:${basePort + 3}`,
+  DEMO_AGENT_BASE_URL: `http://127.0.0.1:${basePort + 5}`,
 };
 const baseEnv = resolveEnv(testEnvOverrides);
 
@@ -40,7 +42,7 @@ async function ensureTestStackStarted() {
       await mkdir(dataDir, { recursive: true });
       servers.push(await startBazaarServer(testEnvOverrides));
       servers.push(await startFacilitatorServer(testEnvOverrides));
-      servers.push(await startDemoApiServer(testEnvOverrides));
+      servers.push(await startLocalMarketPriceApiServer(testEnvOverrides));
     })();
   }
 
@@ -65,7 +67,7 @@ test('TESTNET-E2E agent -> bazaar -> 402 -> sign -> verify -> settle -> retry ->
   await ensureTestStackStarted();
 
   const result = await runAutonomousFlow({
-    query: 'Find an API for tomato prices in Lagos',
+    query: 'Find an API that provides tomato prices in Lagos.',
     parameters: { product: 'tomatoes', location: 'lagos' },
     bazaarBaseUrl: baseEnv.bazaarBaseUrl,
     facilitatorBaseUrl: baseEnv.facilitatorBaseUrl,
@@ -73,6 +75,9 @@ test('TESTNET-E2E agent -> bazaar -> 402 -> sign -> verify -> settle -> retry ->
   });
 
   assert.equal(result.resource.id, 'kobotai-market-price');
+  assert.equal(result.resource.name, 'KobotAI Market Price API');
+  assert.ok(result.resource.url.endsWith('/api/v1/market-prices'));
+  assert.ok(result.invokedUrl.startsWith(`${testEnvOverrides.DEMO_API_BASE_URL}/api/v1/market-prices`));
   assert.equal(result.payment.asset, 'USDC');
   assert.equal(result.payment.network, 'stellar:testnet');
   assert.equal(result.verificationStatus, 'verified');
@@ -102,6 +107,7 @@ test('TESTNET-E2E agent -> bazaar -> 402 -> sign -> verify -> settle -> retry ->
 
   assert.equal(result.settlement.transaction, result.transactionHash);
   assert.equal(result.result.settlementTx, result.transactionHash);
+  assert.equal(result.result.source, 'KobotAI Market Price API');
   assert.equal(result.result.averagePrice, 18500);
 
   console.log(`REAL STELLAR TESTNET TRANSACTION: ${result.transactionHash}`);

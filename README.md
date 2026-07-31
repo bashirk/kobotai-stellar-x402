@@ -18,7 +18,7 @@ It demonstrates:
 apps/
   facilitator/   x402 facilitator service
   bazaar/        discovery + search service
-  demo-api/      paid KobotAI market price API
+  kobotai-seller/ seller-side KobotAI resource publisher for Bazaar
   mcp-server/    stdio MCP bridge exposing search_bazaar and pay_and_call
   demo-agent/    CLI + reviewer web UI
 packages/
@@ -83,6 +83,8 @@ npm run dev:all
 
 For the exact live-wallet, trustline, funding, and manual verification steps, see `docs/live-testnet.md`.
 
+Bazaar now discovers the KobotAI seller resource metadata pointing at `https://kobotai.co/api/v1/market-prices`. Because that production endpoint is still being deployed, the strict settlement validation in `npm run test:testnet` currently uses a local KobotAI-style protected fixture under `tests/fixtures/local-market-price-api.js` while preserving the real Stellar testnet payment flow.
+
 Run the real-network test:
 
 ```sh
@@ -91,13 +93,13 @@ npm run test:testnet
 
 This test performs:
 
-`Agent -> Bazaar -> API -> HTTP 402 -> sign auth entries -> facilitator verify -> facilitator settle -> Stellar testnet tx -> transaction lookup -> paid retry`
+`Agent -> Bazaar -> local KobotAI-style test fixture -> HTTP 402 -> sign auth entries -> facilitator verify -> facilitator settle -> Stellar testnet tx -> transaction lookup -> paid retry`
 
 If the returned transaction cannot be found on Stellar testnet, the test fails.
 
 ## Default flow
 
-- Search query: `Find an API for tomato prices in Lagos`
+- Search query: `Find an API that provides tomato prices in Lagos.`
 - Resource: `kobotai-market-price`
 - Price: `0.01 USDC`
 - Network: `stellar:testnet`
@@ -111,6 +113,7 @@ npm run setup:testnet
 npm run test:testnet
 npm run dev:all
 npm run demo:cli
+npm run dev:kobotai-seller
 ```
 
 ## Environment notes
@@ -142,3 +145,5 @@ The UI shows:
 ## Bazaar / storage scope
 
 Bazaar remains intentionally simple and file-backed for this prototype. This iteration does **not** move to PostgreSQL/pgVector.
+
+KobotAI is now modeled as a seller-published resource discovered through Bazaar metadata rather than as a Bazaar-seeded demo record.

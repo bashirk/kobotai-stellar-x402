@@ -1,6 +1,5 @@
 import { createServer } from 'node:http';
 import {
-  defaultDemoResource,
   ensureDataFiles,
   extractSearchParams,
   getResourceById,
@@ -93,7 +92,6 @@ export function createBazaarServer(envOverrides = {}) {
 export async function startBazaarServer(envOverrides = {}) {
   const env = resolveEnv(envOverrides);
   await ensureDataFiles(env);
-  await upsertResource(defaultDemoResource(env), env);
 
   const server = createBazaarServer(env);
   await new Promise((resolve) => server.listen(env.bazaarPort, '127.0.0.1', resolve));

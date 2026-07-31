@@ -35,7 +35,7 @@ const html = `<!DOCTYPE html>
 
       <div class="card">
         <label for="query">Search query</label>
-        <input id="query" value="Find an API for tomato prices in Lagos" />
+        <input id="query" value="Find an API that provides tomato prices in Lagos." />
         <div style="margin-top: 16px">
           <span class="pill">KobotAI Market Price API</span>
           <span class="pill">0.01 USDC</span>
@@ -154,7 +154,7 @@ export function createDemoAgentServer(envOverrides = {}) {
       if (req.method === 'POST' && url.pathname === '/run') {
         const body = await readJsonBody(req);
         const result = await runAutonomousFlow({
-          query: body.query || 'Find an API for tomato prices in Lagos',
+          query: body.query || 'Find an API that provides tomato prices in Lagos.',
           parameters: body.parameters || { product: 'tomatoes', location: 'lagos' },
           bazaarBaseUrl: env.bazaarBaseUrl,
           facilitatorBaseUrl: env.facilitatorBaseUrl,
