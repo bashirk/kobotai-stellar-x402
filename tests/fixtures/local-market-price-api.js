@@ -21,15 +21,15 @@ function marketPriceFor(product, location) {
   return table[key] || 15000;
 }
 
-export function createLocalKobotAiMarketPriceResource(envOverrides = {}) {
+export function createLocalMarketPriceResource(envOverrides = {}) {
   const env = resolveEnv(envOverrides);
   const url = `${env.demoApiBaseUrl}/api/v1/market-prices`;
 
   return {
-    id: 'kobotai-market-prices',
+    id: 'example-market-prices',
     type: 'http',
-    name: 'KobotAI Market Prices API',
-    description: 'KobotAI market price API for agricultural commodity prices in Nigerian markets, including tomato prices in Lagos.',
+    name: 'Example Market Prices API',
+    description: 'Example market price API for agricultural commodity prices in Nigerian markets, including tomato prices in Lagos.',
     url,
     resource: url,
     network: X402_CONFIG.network,
@@ -38,8 +38,8 @@ export function createLocalKobotAiMarketPriceResource(envOverrides = {}) {
     price: X402_CONFIG.amountDisplay,
     routeTemplate: '/api/v1/market-prices?product={product}&location={location}',
     parameters: ['product', 'location'],
-    tags: ['kobotai', 'market', 'price', 'prices', 'tomato', 'tomatoes', 'lagos', 'agriculture', 'nigeria', 'api'],
-    source: 'KobotAI',
+    tags: ['stellar-x402', 'market', 'price', 'prices', 'tomato', 'tomatoes', 'lagos', 'agriculture', 'nigeria', 'api'],
+    source: 'Example',
     mimeType: 'application/json',
     outputSchema: {
       type: 'object',
@@ -76,8 +76,8 @@ export function createLocalKobotAiMarketPriceResource(envOverrides = {}) {
           required: true,
         },
       },
-      tags: ['kobotai', 'market', 'price', 'prices', 'tomato', 'tomatoes', 'lagos', 'agriculture', 'nigeria', 'api'],
-      source: 'KobotAI',
+      tags: ['stellar-x402', 'market', 'price', 'prices', 'tomato', 'tomatoes', 'lagos', 'agriculture', 'nigeria', 'api'],
+      source: 'Example',
       mimeType: 'application/json',
       outputSchema: {
         type: 'object',
@@ -112,7 +112,7 @@ export function createLocalMarketPriceApiServer(envOverrides = {}) {
       const url = new URL(req.url, 'http://127.0.0.1');
 
       if (req.method === 'GET' && url.pathname === '/healthz') {
-        return sendJson(res, 200, { ok: true, service: 'local-kobotai-market-prices-fixture' });
+        return sendJson(res, 200, { ok: true, service: 'local-example-market-prices-fixture' });
       }
 
       if (req.method === 'GET' && url.pathname === '/api/v1/market-prices') {
@@ -131,7 +131,7 @@ export function createLocalMarketPriceApiServer(envOverrides = {}) {
         });
 
         if (!verification.valid) {
-          const resource = createLocalKobotAiMarketPriceResource(envOverrides);
+          const resource = createLocalMarketPriceResource(envOverrides);
           const paymentRequired = await createPaymentRequired({
             amountDisplay: X402_CONFIG.amountDisplay,
             payTo: env.sellerWalletId,
@@ -172,7 +172,7 @@ export function createLocalMarketPriceApiServer(envOverrides = {}) {
             currency: 'NGN',
             unit: 'crate',
             timestamp: new Date().toISOString(),
-            source: 'KobotAI Market Prices API',
+            source: 'Example Market Prices API',
             settlementTx: verification.settlement.transaction,
             explorerUrl: explorerUrlForTransaction(verification.settlement.transaction),
           },
@@ -193,7 +193,7 @@ export async function startLocalMarketPriceApiServer(envOverrides = {}) {
   const env = resolveEnv(envOverrides);
   const server = createLocalMarketPriceApiServer(envOverrides);
   await new Promise((resolve) => server.listen(env.demoApiPort, '127.0.0.1', resolve));
-  await publishCatalogResource(createLocalKobotAiMarketPriceResource(envOverrides), {
+  await publishCatalogResource(createLocalMarketPriceResource(envOverrides), {
     bazaarBaseUrl: env.bazaarBaseUrl,
     retries: 12,
     retryDelayMs: 500,

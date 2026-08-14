@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: kobotai_stellar_bazaar
+      POSTGRES_DB: stellar_x402_bazaar
   redis:
     image: redis:7-alpine
     ports:

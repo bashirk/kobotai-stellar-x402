@@ -1,17 +1,17 @@
-# KobotAI-Stellar x402 + Bazaar Prototype PRD
+# Stellar x402 + Bazaar Prototype PRD
 
-**Document Name:** KobotAI Stellar Bazaar Product Requirements Document (PRD)  
-**Purpose:** Technical proof-of-capability for Stellar Community Fund (SCF) #45  
-**Network:** `stellar:testnet` only  
-**Status:** Prototype  
-**License:** Apache-2.0  
+**Document Name:** Stellar x402 Bazaar Product Requirements Document (PRD)
+**Purpose:** Technical proof-of-capability for Stellar Community Fund (SCF) #45
+**Network:** `stellar:testnet` only
+**Status:** Prototype
+**License:** Apache-2.0
 **Primary Objective:** Demonstrate autonomous AI agent discovery → x402 payment requirement → Stellar testnet settlement → paid resource execution without pre-existing integration.
 
 ---
 
 ## 1. Prototype Thesis & Core Value Proposition
 
-The KobotAI Stellar Bazaar prototype proves a single foundational proposition:
+The Stellar Bazaar prototype proves a single foundational proposition:
 
 > **An AI agent can discover a paid service on a Stellar-native Bazaar, invoke it, receive an x402 payment requirement, pay with USDC on Stellar testnet, and receive the service without having a pre-existing integration with that service.**
 
@@ -33,7 +33,7 @@ The KobotAI Stellar Bazaar prototype proves a single foundational proposition:
                              │ select resource
                              ▼
                      Paid HTTP API
-                (KobotAI Market Price)
+                (Example Market Price)
                              │
                              │ GET /api/market-price
                              ▼
@@ -72,7 +72,7 @@ The prototype delivers **six core mandatory capabilities**:
 | **P1** | **Paid HTTP Resource** | Real HTTP API protected by an x402 payment gate middleware. | Returns HTTP 402 with structured payment headers when invoked without valid payment. |
 | **P2** | **Stellar Settlement** | Real-time payment verification and settlement on Stellar Testnet. | On-chain settlement transaction generated and verifiable on Stellar Explorer. |
 | **P3** | **Bazaar Discovery** | Centralized catalog discovery endpoint for Stellar-native paid resources. | `GET /discovery/resources` lists active x402 endpoints with pricing and metadata. |
-| **P4** | **Natural Language Search** | Semantic vector search enabling agents to query intent in natural language. | `GET /discovery/search?q="Find tomato prices"` resolves `kobotai-market-price` API with high relevance score. |
+| **P4** | **Natural Language Search** | Semantic vector search enabling agents to query intent in natural language. | `GET /discovery/search?q="Find tomato prices"` resolves `example-market-price` API with high relevance score. |
 | **P5** | **Automatic Cataloging** | Zero-friction seller onboarding using x402 payment payload metadata extensions. | Resource cataloging occurs automatically upon x402 request/verification flow without manual forms. |
 | **P6** | **Agent/MCP Interface** | Model Context Protocol (MCP) server providing standard tools to LLM agents. | MCP tools (`search_bazaar`, `pay_and_call`) enable complete autonomous search-and-pay workflow. |
 
@@ -95,9 +95,9 @@ To maintain technical credibility and rapid delivery, the following features are
 
 ---
 
-## 4. Codebase Reuse & Asset Sharing Strategy (What We Share With KobotAI)
+## 4. Codebase Reuse & Asset Sharing Strategy (Reusable Assets)
 
-To ensure rapid prototype bootstrapping without copying monolithic clutter, code assets from the main KobotAI repository are shared across **three explicit levels of reuse**:
+To ensure rapid prototype bootstrapping without copying monolithic clutter, code assets from an existing application are shared across **three explicit levels of reuse**:
 
 ```text
                ┌──────────────────────────────────────────────┐
@@ -107,7 +107,7 @@ To ensure rapid prototype bootstrapping without copying monolithic clutter, code
                                       │
                ┌──────────────────────▼───────────────────────┐
                │    LEVEL 2: Reuse Selectively                 │
-               │    Generic Packages (@kobotai/database, etc) │
+               │    Generic Packages (@stellar-x402/database, etc) │
                └──────────────────────┬───────────────────────┘
                                       │
                ┌──────────────────────▼───────────────────────┐
@@ -117,43 +117,43 @@ To ensure rapid prototype bootstrapping without copying monolithic clutter, code
 ```
 
 ### 4.1 Level 1: Definitely Reuse (Infrastructure, Tooling & Configs)
-Re-use exactly existing configurations, scripts, and infrastructure directly from KobotAI so there is zero need to reinvent established developer experience patterns:
+Re-use exactly existing configurations, scripts, and infrastructure directly so there is zero need to reinvent established developer experience patterns:
 
-* **TypeScript Conventions:** Copy compiler strict mode & path aliases directly from [tsconfig.json](file:///Users/bashirk/Documents/code/kobotai/tsconfig.json).
-* **Node & Package Manager:** Lock Node version (v20 LTS) and pnpm workspace structure from [package.json](file:///Users/bashirk/Documents/code/kobotai/package.json) and [pnpm-lock.yaml](file:///Users/bashirk/Documents/code/kobotai/pnpm-lock.yaml).
-* **PostgreSQL & Vector Infrastructure:** Copy PostgreSQL pool configuration & pgVector extensions from [src/lib/prisma.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/prisma.ts) and [prisma/schema.prisma](file:///Users/bashirk/Documents/code/kobotai/prisma/schema.prisma).
-* **Redis Client:** Copy Redis connection & key locking mechanisms from [src/lib/redis.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/redis.ts).
-* **Docker & Orchestration:** Copy multi-stage build setup from [Dockerfile](file:///Users/bashirk/Documents/code/kobotai/Dockerfile) and container setup from [docker-compose.yml](file:///Users/bashirk/Documents/code/kobotai/docker-compose.yml).
-* **Deployment & Health Checks:** Leverage operational setup guides [AZURE_PROXY_SETUP.md](file:///Users/bashirk/Documents/code/kobotai/AZURE_PROXY_SETUP.md), [DEPLOYMENT_SETUP.md](file:///Users/bashirk/Documents/code/kobotai/DEPLOYMENT_SETUP.md), and [healthcheck.sh](file:///Users/bashirk/Documents/code/kobotai/healthcheck.sh).
-* **CI/CD & Environment Patterns:** Mirror environment secret definitions from [.env.prod.template](file:///Users/bashirk/Documents/code/kobotai/.env.prod.template) and [.env.sample](file:///Users/bashirk/Documents/code/kobotai/.env.sample).
-* **Structured Logging:** Adapt lightweight logger utility from [src/lib/logger.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/logger.ts).
+* **TypeScript Conventions:** Copy compiler strict mode & path aliases directly from [tsconfig.json](file:///Users/bashirk/Documents/code/stellar-x402/tsconfig.json).
+* **Node & Package Manager:** Lock Node version (v20 LTS) and pnpm workspace structure from [package.json](file:///Users/bashirk/Documents/code/stellar-x402/package.json) and [pnpm-lock.yaml](file:///Users/bashirk/Documents/code/stellar-x402/pnpm-lock.yaml).
+* **PostgreSQL & Vector Infrastructure:** Copy PostgreSQL pool configuration & pgVector extensions from [src/lib/prisma.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/prisma.ts) and [prisma/schema.prisma](file:///Users/bashirk/Documents/code/stellar-x402/prisma/schema.prisma).
+* **Redis Client:** Copy Redis connection & key locking mechanisms from [src/lib/redis.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/redis.ts).
+* **Docker & Orchestration:** Copy multi-stage build setup from [Dockerfile](file:///Users/bashirk/Documents/code/stellar-x402/Dockerfile) and container setup from [docker-compose.yml](file:///Users/bashirk/Documents/code/stellar-x402/docker-compose.yml).
+* **Deployment & Health Checks:** Leverage operational setup guides [AZURE_PROXY_SETUP.md](file:///Users/bashirk/Documents/code/stellar-x402/AZURE_PROXY_SETUP.md), [DEPLOYMENT_SETUP.md](file:///Users/bashirk/Documents/code/stellar-x402/DEPLOYMENT_SETUP.md), and [healthcheck.sh](file:///Users/bashirk/Documents/code/stellar-x402/healthcheck.sh).
+* **CI/CD & Environment Patterns:** Mirror environment secret definitions from [.env.prod.template](file:///Users/bashirk/Documents/code/stellar-x402/.env.prod.template) and [.env.sample](file:///Users/bashirk/Documents/code/stellar-x402/.env.sample).
+* **Structured Logging:** Adapt lightweight logger utility from [src/lib/logger.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/logger.ts).
 
 ### 4.2 Level 2: Reuse Selectively (Generic Utilities & Libraries)
-Extract generic, decoupled utility wrappers from KobotAI into clean internal workspace packages without pulling in application code:
+Extract generic, decoupled utility wrappers into clean internal workspace packages without pulling in application code:
 
-* **`@kobotai/database`**: Extracted from [src/lib/prisma.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/prisma.ts) to manage connection pooling and vector migrations.
-* **`@kobotai/ai`**: Extracted from [src/lib/openai.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/openai.ts), [src/lib/azure-openai.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/azure-openai.ts), and [src/lib/ai/](file:///Users/bashirk/Documents/code/kobotai/src/lib/ai/) to provide standardized OpenAI/Azure OpenAI embeddings and completions.
-* **`@kobotai/stellar`**: Shared Stellar Horizon RPC client and transaction helper library.
+* **`@stellar-x402/database`**: Extracted from [src/lib/prisma.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/prisma.ts) to manage connection pooling and vector migrations.
+* **`@stellar-x402/ai`**: Extracted from [src/lib/openai.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/openai.ts), [src/lib/azure-openai.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/azure-openai.ts), and [src/lib/ai/](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/ai/) to provide standardized OpenAI/Azure OpenAI embeddings and completions.
+* **`@stellar-x402/stellar`**: Shared Stellar Horizon RPC client and transaction helper library.
 
 ### 4.3 Level 3: Don't Reuse (Decoupled Application Logic)
-To maintain a lean, RFP-focused prototype, strictly isolate the prototype from KobotAI product-specific logic:
+To maintain a lean, RFP-focused prototype, strictly isolate the prototype from product-specific logic:
 
-* **No User & Organization Auth:** Exclude multi-tenant user models, Clerk auth middleware ([src/middleware.ts](file:///Users/bashirk/Documents/code/kobotai/src/middleware.ts), [src/lib/auth.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/auth.ts), [clerk-user-mapping.json](file:///Users/bashirk/Documents/code/kobotai/clerk-user-mapping.json)).
-* **No Billing & Subscriptions:** Exclude Stripe checkout and subscription management ([src/lib/checkout/](file:///Users/bashirk/Documents/code/kobotai/src/lib/checkout/)).
-* **No CRM & Email Autopilot:** Exclude nurture workers, sequence schedulers, and email generators ([src/lib/nurture-sequence-utils.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/nurture-sequence-utils.ts), [scripts/nurture-sequence-worker.ts](file:///Users/bashirk/Documents/code/kobotai/scripts/nurture-sequence-worker.ts)).
-* **No Third-Party Messaging Platforms:** Exclude WhatsApp / Baileys integration ([src/lib/whatsapp-automation.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/whatsapp-automation.ts)), TikTok publisher ([src/lib/tiktok.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/tiktok.ts)), and Gmail OAuth ([src/lib/gmail-auth.ts](file:///Users/bashirk/Documents/code/kobotai/src/lib/gmail-auth.ts)).
-* **No Proprietary Sales Engines:** Exclude LinkedIn scrapers and abandoned checkout processing ([workers/linkedin-scraper-worker.ts](file:///Users/bashirk/Documents/code/kobotai/workers/linkedin-scraper-worker.ts), [workers/abandoned-checkout-worker.ts](file:///Users/bashirk/Documents/code/kobotai/workers/abandoned-checkout-worker.ts)).
+* **No User & Organization Auth:** Exclude multi-tenant user models, Clerk auth middleware ([src/middleware.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/middleware.ts), [src/lib/auth.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/auth.ts), [clerk-user-mapping.json](file:///Users/bashirk/Documents/code/stellar-x402/clerk-user-mapping.json)).
+* **No Billing & Subscriptions:** Exclude Stripe checkout and subscription management ([src/lib/checkout/](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/checkout/)).
+* **No CRM & Email Autopilot:** Exclude nurture workers, sequence schedulers, and email generators ([src/lib/nurture-sequence-utils.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/nurture-sequence-utils.ts), [scripts/nurture-sequence-worker.ts](file:///Users/bashirk/Documents/code/stellar-x402/scripts/nurture-sequence-worker.ts)).
+* **No Third-Party Messaging Platforms:** Exclude WhatsApp / Baileys integration ([src/lib/whatsapp-automation.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/whatsapp-automation.ts)), TikTok publisher ([src/lib/tiktok.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/tiktok.ts)), and Gmail OAuth ([src/lib/gmail-auth.ts](file:///Users/bashirk/Documents/code/stellar-x402/src/lib/gmail-auth.ts)).
+* **No Proprietary Sales Engines:** Exclude LinkedIn scrapers and abandoned checkout processing ([workers/linkedin-scraper-worker.ts](file:///Users/bashirk/Documents/code/stellar-x402/workers/linkedin-scraper-worker.ts), [workers/abandoned-checkout-worker.ts](file:///Users/bashirk/Documents/code/stellar-x402/workers/abandoned-checkout-worker.ts)).
 
 ---
 
 ## 5. Repository & Monorepo Topology
 
 ```text
-kobotai-stellar-bazaar/
+stellar-x402/
 ├── apps/
 │   ├── facilitator/       # Stellar x402 Facilitator (@x402/stellar wrapper)
 │   ├── bazaar/            # Discovery & semantic search engine (Postgres + pgVector)
-│   ├── demo-api/          # KobotAI Market Intelligence API (x402 protected)
+│   ├── demo-api/          # Example Market Intelligence API (x402 protected)
 │   ├── mcp-server/        # Model Context Protocol server for AI agents
 │   └── demo-agent/        # CLI & Web demo execution agent
 ├── packages/
@@ -238,9 +238,9 @@ Submits signed transaction payload to Stellar Testnet horizon/rpc server.
 
 ---
 
-### 6.2 Component 2: Demo Paid API (KobotAI Market Intelligence)
+### 6.2 Component 2: Demo Paid API (Example Market Intelligence)
 
-A commercial API connecting the prototype directly to **KobotAI's commerce & market intelligence thesis**.
+A commercial API connecting the prototype directly to **the example application's commerce & market intelligence thesis**.
 
 #### Service Endpoint
 `GET /api/market-price`
@@ -277,7 +277,7 @@ A commercial API connecting the prototype directly to **KobotAI's commerce & mar
      "averagePrice": 18500,
      "currency": "NGN",
      "unit": "crate",
-     "source": "KobotAI Demo Market Data",
+     "source": "Example Demo Market Data",
      "settlementTx": "3389e9f0f73b644f..."
    }
    ```
@@ -322,9 +322,9 @@ List active resources on testnet.
 {
   "items": [
     {
-      "id": "kobotai-market-price",
+      "id": "example-market-price",
       "type": "http",
-      "name": "KobotAI Market Price API",
+      "name": "Example Market Price API",
       "description": "Provides market price information for agricultural products in Nigerian cities.",
       "network": "stellar:testnet",
       "asset": "USDC",
@@ -345,8 +345,8 @@ Response:
 {
   "items": [
     {
-      "id": "kobotai-market-price",
-      "name": "KobotAI Market Price API",
+      "id": "example-market-price",
+      "name": "Example Market Price API",
       "description": "Provides market price information for agricultural products in Nigerian cities.",
       "relevance": 0.94,
       "network": "stellar:testnet",
@@ -399,12 +399,12 @@ Exposes two primary tools to LLM agents:
 ### 7.1 Interactive Search & Execution Page
 A simple single-page web UI allowing reviewers to run the end-to-end agent flow directly in browser:
 * Search input bar pre-populated with: `"Find an API for tomato prices in Lagos"`.
-* Card displaying discovery result: `KobotAI Market Price API`, `$0.01 USDC`, `Stellar Testnet`.
+* Card displaying discovery result: `Example Market Price API`, `$0.01 USDC`, `Stellar Testnet`.
 * Single-click **"Run Autonomous Agent"** action button.
 
 ### 7.2 Transaction Verification View
 Displays real-time step-by-step telemetry as the agent executes:
-1. `[✓] Bazaar Search: Resolved kobotai-market-price`
+1. `[✓] Bazaar Search: Resolved example-market-price`
 2. `[✓] API Invocation: Received HTTP 402 (0.01 USDC required)`
 3. `[✓] Stellar Signing: Signed USDC payment payload`
 4. `[✓] Facilitator Verification: Verified signature & funds`
@@ -425,7 +425,7 @@ The prototype includes an automated integration test suite confirming protocol s
 | **TEST-03** | Recipient Address Tampering | `/verify` returns `{ "valid": false, "reason": "PAYMENT_INVALID" }` |
 | **TEST-04** | Expired Payment Authorization | `/verify` returns `{ "valid": false, "reason": "PAYMENT_EXPIRED" }` |
 | **TEST-05** | On-Chain Settlement Submission | `/settle` returns `{ "success": true, "transaction": "<hash>" }` |
-| **TEST-06** | Natural Language Bazaar Discovery | Query `"tomato prices"` returns `kobotai-market-price` API |
+| **TEST-06** | Natural Language Bazaar Discovery | Query `"tomato prices"` returns `example-market-price` API |
 | **TEST-07** | Automatic Cataloging from Payload | Payment metadata dynamically registers new endpoint in Bazaar DB |
 | **TEST-08** | End-to-End Autonomous Agent Flow | Agent query → discovery → 402 → Stellar payment → settled API response |
 
@@ -443,7 +443,7 @@ The prototype includes an automated integration test suite confirming protocol s
 | **Bazaar Discovery Engine** | `/discovery/resources` endpoint | **Prototype:** Postgres catalog<br>**Grant:** Decentralized Soroban registry & P2P network |
 | **Semantic Natural Language Search** | `/discovery/search` (pgVector) | **Prototype:** Single-node vector search<br>**Grant:** Multi-index hybrid search & ranking models |
 | **Automatic Resource Cataloging** | x402 metadata extraction | **Prototype:** Payment header metadata indexing<br>**Grant:** Continuous crawler & automatic health monitoring |
-| **Protected HTTP Resources** | KobotAI Market Price API | **Prototype:** Single demo market API<br>**Grant:** Seller SDK package for Next.js, Express, Fastify |
+| **Protected HTTP Resources** | Example Market Price API | **Prototype:** Single demo market API<br>**Grant:** Seller SDK package for Next.js, Express, Fastify |
 | **MCP Server Interface** | `search_bazaar`, `pay_and_call` | **Prototype:** 2 core MCP tools<br>**Grant:** Complete MCP toolset & LangChain/LlamaIndex plugins |
 | **Open Source Licensing** | Apache-2.0 License | **Prototype:** Complete open repository<br>**Grant:** Maintenance, community governance & docs |
 

@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import {
-  assertRealStellarConfig,
+  assertFacilitatorConfig,
+  X402_CONFIG,
   buildCatalogEntryFromFacilitatorRequest,
   createStellarFacilitator,
   isReplayPayment,
@@ -9,6 +10,7 @@ import {
   resolveEnv,
   sendJson,
   waitForTransactionOnTestnet,
+  verifyPaidRequest,
 } from '../../../packages/seller-sdk/src/index.js';
 
 async function catalogPayment(paymentPayload, paymentRequirements, env) {
@@ -35,7 +37,7 @@ function validateFacilitatorRequest(body) {
 }
 
 export function createFacilitatorServer(envOverrides = {}) {
-  const env = assertRealStellarConfig(envOverrides);
+  const env = assertFacilitatorConfig(envOverrides);
   const facilitator = createStellarFacilitator(env);
 
   return createServer(async (req, res) => {
@@ -72,6 +74,35 @@ export function createFacilitatorServer(envOverrides = {}) {
         }
 
         return sendJson(res, 200, result);
+      }
+
+      if (req.method === 'POST' && url.pathname === '/verify-settlement') {
+        const body = await readJsonBody(req);
+        if (!body?.paymentSignature || !body?.settlementTransaction) {
+          return sendJson(res, 400, { valid: false, reason: 'REQUEST_INVALID' });
+        }
+
+        const verification = await verifyPaidRequest({
+          paymentHeader: body.paymentSignature,
+          settlementHeader: body.settlementTransaction,
+          expectedRecipient: env.sellerWalletId,
+          expectedAmountAtomic: X402_CONFIG.amountAtomic,
+          envOverrides: env,
+        });
+
+        if (!verification.valid) {
+          return sendJson(res, 200, verification);
+        }
+
+        return sendJson(res, 200, {
+          valid: true,
+          settlement: {
+            transaction: verification.settlement.transaction,
+            network: verification.settlement.network,
+            payer: verification.settlement.payer,
+            amountAtomic: verification.settlement.amountAtomic,
+          },
+        });
       }
 
       if (req.method === 'POST' && url.pathname === '/settle') {
@@ -129,7 +160,7 @@ export function createFacilitatorServer(envOverrides = {}) {
 }
 
 export async function startFacilitatorServer(envOverrides = {}) {
-  const env = assertRealStellarConfig(envOverrides);
+  const env = assertFacilitatorConfig(envOverrides);
   const server = createFacilitatorServer(env);
   await new Promise((resolve) => server.listen(env.facilitatorPort, '127.0.0.1', resolve));
   return server;

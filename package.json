@@ -1,5 +1,5 @@
 {
-  "name": "kobotai-stellar-x402",
+  "name": "stellar-x402",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,7 +18,7 @@
     "dev:all": "node scripts/dev-all.js",
     "dev:facilitator": "node apps/facilitator/src/server.js",
     "dev:bazaar": "node apps/bazaar/src/server.js",
-    "dev:kobotai-seller": "node apps/kobotai-seller/src/server.js",
+    "dev:example-seller": "node apps/example-seller/src/server.js",
     "dev:demo-agent": "node apps/demo-agent/src/server.js",
     "dev:mcp": "node apps/mcp-server/src/server.js",
     "demo:cli": "node apps/demo-agent/src/cli.js"

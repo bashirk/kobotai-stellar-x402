@@ -1,17 +1,41 @@
 # Facilitator
 
-Implements the PRD facilitator endpoints:
+Implements the Stellar testnet x402 endpoints:
 
+- `GET /healthz`
 - `GET /supported`
 - `POST /verify`
 - `POST /settle`
+- `POST /verify-settlement`
 
-This service now uses `@x402/stellar` + Stellar SDK integration for real Stellar testnet verification and settlement.
+`POST /verify` and `POST /settle` accept:
 
-## Behavior
+```json
+{
+  "paymentPayload": { "x402Version": 2, "accepted": {}, "payload": {} },
+  "paymentRequirements": {
+    "scheme": "exact",
+    "network": "stellar:testnet",
+    "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "amount": "100000",
+    "payTo": "G..."
+  }
+}
+```
 
-- `GET /supported` advertises x402 v2 / `exact` / `stellar:testnet`
-- `POST /verify` validates a real Stellar x402 payment payload
-- `POST /settle` submits a real Stellar testnet transaction and returns the actual transaction hash
-- settlement uses a fee-bump signer so the buyer only needs the payment asset
-- successful settlements are persisted for replay protection and paid-resource retries
+A protected API calls `POST /verify-settlement` after a paid retry:
+
+```json
+{
+  "paymentSignature": "<PAYMENT-SIGNATURE header>",
+  "settlementTransaction": "<64-hex Stellar transaction hash>"
+}
+```
+
+Success returns `valid: true` plus transaction, network, payer, and `amountAtomic`.
+
+The service uses `@x402/stellar` for signed-payload verification and settlement, sponsors fees with a fee-bump signer, rejects replays, and verifies the resulting Stellar transfer. `/verify-settlement` binds the exact payment-payload digest to the persisted settlement and rechecks success, network, asset, amount, recipient, and payer on-chain.
+
+`DATA_DIR/settlements.json` is security-critical persistent state. Do not use ephemeral storage or replicas with independent files.
+
+See `../../docs/deployment.md` and `../../docs/compatible-api.md`.

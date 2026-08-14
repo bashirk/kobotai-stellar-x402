@@ -189,6 +189,30 @@ function transactionHashLooksValid(transaction) {
   return /^[A-Fa-f0-9]{64}$/.test(String(transaction || ''));
 }
 
+
+function extractNestedErrorMessage(error) {
+  const parts = [
+    error?.message,
+    error?.cause?.message,
+    error?.response?.data?.detail,
+    error?.response?.data?.title,
+    error?.response?.statusText,
+    error?.detail,
+  ].filter(Boolean);
+
+  return parts.length ? Array.from(new Set(parts)).join(' | ') : 'Unknown upstream error';
+}
+
+function wrapUpstreamError(error, context) {
+  const message = extractNestedErrorMessage(error);
+  const wrapped = new Error(`${context}: ${message}`);
+  wrapped.cause = error;
+  wrapped.context = context;
+  wrapped.upstreamMessage = message;
+  wrapped.upstreamStatus = Number(error?.response?.status || error?.status || 0) || null;
+  return wrapped;
+}
+
 export function resolveEnv(overrides = {}) {
   const env = { ...process.env, ...overrides };
   const pick = (...keys) => {
@@ -305,6 +329,25 @@ export function explorerUrlForTransaction(transaction) {
 
 export function createWallet({ id, secret }) {
   return { id, secret };
+}
+
+export function assertFacilitatorConfig(envOverrides = {}) {
+  const env = resolveEnv(envOverrides);
+  const missing = [];
+
+  if (!env.sellerWalletId) missing.push('SELLER_WALLET_ID');
+  if (!env.facilitatorSettlementSecret) missing.push('FACILITATOR_SETTLEMENT_SECRET');
+  if (!env.facilitatorFeeBumpSecret) missing.push('FACILITATOR_FEE_BUMP_SECRET');
+
+  if (missing.length) {
+    throw new Error(`Missing Stellar facilitator configuration: ${missing.join(', ')}`);
+  }
+
+  if (env.useMockStellar) {
+    throw new Error('USE_MOCK_STELLAR must be disabled for live Stellar testnet flows');
+  }
+
+  return env;
 }
 
 export function assertRealStellarConfig(envOverrides = {}) {
@@ -707,7 +750,16 @@ export async function inspectTransactionOnTestnet(
   const env = resolveEnv(envOverrides);
   const horizon = new Horizon.Server(env.stellarHorizonUrl);
   const rpcServer = new rpc.Server(env.stellarRpcUrl);
-  const network = await rpcServer.getNetwork();
+  let network;
+
+  try {
+    network = await rpcServer.getNetwork();
+  } catch (error) {
+    throw wrapUpstreamError(
+      error,
+      `Failed to query Stellar RPC network metadata from ${env.stellarRpcUrl}`,
+    );
+  }
 
   let horizonRecord;
   try {
@@ -737,10 +789,21 @@ export async function inspectTransactionOnTestnet(
       };
     }
 
-    throw error;
+    throw wrapUpstreamError(
+      error,
+      `Failed to fetch Stellar transaction ${transaction} from Horizon ${env.stellarHorizonUrl}`,
+    );
   }
 
-  const rpcRecord = await rpcServer.getTransaction(transaction);
+  let rpcRecord;
+  try {
+    rpcRecord = await rpcServer.getTransaction(transaction);
+  } catch (error) {
+    throw wrapUpstreamError(
+      error,
+      `Failed to fetch Stellar transaction ${transaction} from RPC ${env.stellarRpcUrl}`,
+    );
+  }
   const contractEvents = flattenContractEvents(rpcRecord?.events?.contractEventsXdr || []);
   const transferEvents = contractEvents
     .map((event) => normalizeTransferEvent(event))
@@ -1061,7 +1124,20 @@ export async function fundWithFriendbot(publicKey) {
 export async function loadAccount(publicKey, envOverrides = {}) {
   const env = resolveEnv(envOverrides);
   const server = new Horizon.Server(env.stellarHorizonUrl);
-  return server.loadAccount(publicKey);
+
+  try {
+    return await server.loadAccount(publicKey);
+  } catch (error) {
+    const status = Number(error?.response?.status || error?.status || 0);
+    if (status === 404) {
+      throw error;
+    }
+
+    throw wrapUpstreamError(
+      error,
+      `Failed to load Stellar account ${publicKey} from Horizon ${env.stellarHorizonUrl}`,
+    );
+  }
 }
 
 export async function inspectTestnetReadiness(envOverrides = {}) {
@@ -1098,7 +1174,10 @@ export async function inspectTestnetReadiness(envOverrides = {}) {
         };
       }
 
-      throw error;
+      throw wrapUpstreamError(
+        error,
+        `Stellar testnet readiness check failed while inspecting ${label} account ${publicKey}`,
+      );
     }
   }
 
@@ -1141,7 +1220,15 @@ export async function inspectTestnetReadiness(envOverrides = {}) {
 }
 
 export async function assertTestnetReadiness(envOverrides = {}) {
-  const readiness = await inspectTestnetReadiness(envOverrides);
+  let readiness;
+  try {
+    readiness = await inspectTestnetReadiness(envOverrides);
+  } catch (error) {
+    throw wrapUpstreamError(
+      error,
+      'Live Stellar testnet readiness check could not complete due to upstream network failure',
+    );
+  }
   const failures = [];
 
   if (!readiness.checks.buyerExists) failures.push('Buyer account does not exist on Stellar testnet');

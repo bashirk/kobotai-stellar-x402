@@ -88,7 +88,7 @@ function normalizeBazaarResource(resourceLike = {}) {
     routeTemplate: resourceLike.routeTemplate || null,
     parameters: parameterNames,
     tags: resourceLike.tags || metadata.tags || [],
-    source: resourceLike.source || metadata.source || 'KobotAI',
+    source: resourceLike.source || metadata.source || 'Example',
     mimeType: resourceLike.mimeType || metadata.mimeType || 'application/json',
     outputSchema: resourceLike.outputSchema || metadata.outputSchema || null,
     metadata: {
@@ -96,7 +96,7 @@ function normalizeBazaarResource(resourceLike = {}) {
       parameterDescriptions,
       parameterDefinitions,
       tags: resourceLike.tags || metadata.tags || [],
-      source: resourceLike.source || metadata.source || 'KobotAI',
+      source: resourceLike.source || metadata.source || 'Example',
       httpMethod,
       resourceType,
       mimeType: resourceLike.mimeType || metadata.mimeType || 'application/json',

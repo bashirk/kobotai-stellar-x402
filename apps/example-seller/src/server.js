@@ -6,28 +6,28 @@ import {
   sendJson,
 } from '../../../packages/seller-sdk/src/index.js';
 
-const KOBOTAI_MARKET_PRICE_URL = 'https://kobotai.co/api/v1/market-prices';
+const DEFAULT_MARKET_PRICE_URL = 'https://api.example.com/api/v1/market-prices';
 
-export function resolveKobotAiResourceUrl(envOverrides = {}) {
-  const value = envOverrides.KOBOTAI_RESOURCE_URL
-    || envOverrides.kobotaiResourceUrl
-    || process.env.KOBOTAI_RESOURCE_URL
-    || process.env.kobotaiResourceUrl
-    || KOBOTAI_MARKET_PRICE_URL;
+export function resolveSellerResourceUrl(envOverrides = {}) {
+  const value = envOverrides.SELLER_RESOURCE_URL
+    || envOverrides.sellerResourceUrl
+    || process.env.SELLER_RESOURCE_URL
+    || process.env.sellerResourceUrl
+    || DEFAULT_MARKET_PRICE_URL;
 
   return String(value).trim();
 }
 
-export function createKobotAiMarketPriceResource(envOverrides = {}) {
+export function createExampleMarketPriceResource(envOverrides = {}) {
   const env = resolveEnv(envOverrides);
-  const url = resolveKobotAiResourceUrl(envOverrides);
+  const url = resolveSellerResourceUrl(envOverrides);
 
   return {
-    id: 'kobotai-market-prices',
+    id: 'example-market-prices',
     url,
     resource: url,
     type: 'http',
-    name: 'KobotAI Market Prices API',
+    name: 'Example Market Prices API',
     description: 'Paid HTTP API for commodity market intelligence, including tomato prices in Lagos.',
     network: X402_CONFIG.network,
     payTo: env.sellerWalletId,
@@ -35,8 +35,8 @@ export function createKobotAiMarketPriceResource(envOverrides = {}) {
     price: X402_CONFIG.amountDisplay,
     routeTemplate: '/api/v1/market-prices?product={product}&location={location}',
     parameters: ['product', 'location'],
-    tags: ['kobotai', 'market', 'price', 'prices', 'tomato', 'tomatoes', 'lagos', 'agriculture', 'nigeria', 'api'],
-    source: 'KobotAI',
+    tags: ['stellar-x402', 'market', 'price', 'prices', 'tomato', 'tomatoes', 'lagos', 'agriculture', 'nigeria', 'api'],
+    source: 'example-seller',
     mimeType: 'application/json',
     outputSchema: {
       type: 'object',
@@ -70,8 +70,8 @@ export function createKobotAiMarketPriceResource(envOverrides = {}) {
           required: true,
         },
       },
-      tags: ['kobotai', 'market', 'price', 'prices', 'tomato', 'tomatoes', 'lagos', 'agriculture', 'nigeria', 'api'],
-      source: 'KobotAI',
+      tags: ['stellar-x402', 'market', 'price', 'prices', 'tomato', 'tomatoes', 'lagos', 'agriculture', 'nigeria', 'api'],
+      source: 'example-seller',
       mimeType: 'application/json',
       outputSchema: {
         type: 'object',
@@ -95,9 +95,9 @@ export function createKobotAiMarketPriceResource(envOverrides = {}) {
   };
 }
 
-export async function registerKobotAiResource(envOverrides = {}) {
+export async function registerExampleResource(envOverrides = {}) {
   const env = resolveEnv(envOverrides);
-  const resource = createKobotAiMarketPriceResource(envOverrides);
+  const resource = createExampleMarketPriceResource(envOverrides);
 
   await publishCatalogResource(resource, {
     bazaarBaseUrl: env.bazaarBaseUrl,
@@ -108,16 +108,16 @@ export async function registerKobotAiResource(envOverrides = {}) {
   return resource;
 }
 
-export function createKobotAiSellerServer(envOverrides = {}) {
+export function createExampleSellerServer(envOverrides = {}) {
   const env = resolveEnv(envOverrides);
-  const resource = createKobotAiMarketPriceResource(envOverrides);
+  const resource = createExampleMarketPriceResource(envOverrides);
 
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
 
       if (req.method === 'GET' && url.pathname === '/healthz') {
-        return sendJson(res, 200, { ok: true, service: 'kobotai-seller' });
+        return sendJson(res, 200, { ok: true, service: 'example-seller' });
       }
 
       if (req.method === 'GET' && url.pathname === '/resource') {
@@ -131,20 +131,20 @@ export function createKobotAiSellerServer(envOverrides = {}) {
   });
 }
 
-export async function startKobotAiSellerServer(envOverrides = {}) {
+export async function startExampleSellerServer(envOverrides = {}) {
   const env = resolveEnv(envOverrides);
-  const server = createKobotAiSellerServer(envOverrides);
+  const server = createExampleSellerServer(envOverrides);
   await new Promise((resolve) => server.listen(env.demoApiPort, '127.0.0.1', resolve));
-  await registerKobotAiResource(envOverrides);
+  await registerExampleResource(envOverrides);
   return server;
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {
-  startKobotAiSellerServer()
+  startExampleSellerServer()
     .then(() => {
       const env = resolveEnv();
-      console.log('KobotAI seller catalog publisher listening on ' + env.demoApiBaseUrl);
-      console.log('Publishing resource URL: ' + resolveKobotAiResourceUrl());
+      console.log('Example seller catalog publisher listening on ' + env.demoApiBaseUrl);
+      console.log('Publishing resource URL: ' + resolveSellerResourceUrl());
     })
     .catch((error) => {
       console.error(error);

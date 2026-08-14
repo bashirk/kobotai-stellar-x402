@@ -3,7 +3,7 @@ const modules = [
   '../packages/agent-sdk/src/index.js',
   '../apps/bazaar/src/server.js',
   '../apps/facilitator/src/server.js',
-  '../apps/kobotai-seller/src/server.js',
+  '../apps/example-seller/src/server.js',
   '../apps/demo-agent/src/server.js',
   '../apps/mcp-server/src/server.js',
 ];

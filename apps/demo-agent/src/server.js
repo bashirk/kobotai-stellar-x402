@@ -7,7 +7,7 @@ const html = `<!DOCTYPE html>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KobotAI Stellar Bazaar Demo</title>
+    <title>Example Stellar Bazaar Demo</title>
     <style>
       body { font-family: system-ui, sans-serif; margin: 0; background: #0b1020; color: #eef2ff; }
       .wrap { max-width: 980px; margin: 0 auto; padding: 32px 20px 64px; }
@@ -30,14 +30,14 @@ const html = `<!DOCTYPE html>
   </head>
   <body>
     <div class="wrap">
-      <h1>KobotAI Stellar Bazaar Reviewer Demo</h1>
+      <h1>Example Stellar Bazaar Reviewer Demo</h1>
       <p class="muted">Search, discover, pay, verify, settle on Stellar testnet, and execute the protected resource.</p>
 
       <div class="card">
         <label for="query">Search query</label>
         <input id="query" value="Find an API that provides tomato prices in Lagos." />
         <div style="margin-top: 16px">
-          <span class="pill">KobotAI Market Prices API</span>
+          <span class="pill">Example Market Prices API</span>
           <span class="pill">0.01 USDC</span>
           <span class="pill">Stellar Testnet</span>
         </div>
